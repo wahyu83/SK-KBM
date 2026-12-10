@@ -1,0 +1,478 @@
+/**
+ * SK-KBM SMK (Sheets Edition)
+ * Router Web App dan helper spreadsheet bersama.
+ */
+
+var ROLE_LABELS = {
+  ADMIN_KURIKULUM: 'Admin Kurikulum',
+  KEPALA_SEKOLAH: 'Kepala Sekolah',
+  GURU: 'Guru',
+  TATA_USAHA: 'Tata Usaha'
+};
+
+var ALL_ROLES = ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA', 'GURU'];
+
+var PAGE_CONFIG = {
+  dashboard: { file: 'Dashboard', title: 'Dashboard', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
+  guru: { file: 'Guru', title: 'Data Guru', roles: ['ADMIN_KURIKULUM'] },
+  penugasan: { file: 'Penugasan', title: 'Data Penugasan', roles: ['ADMIN_KURIKULUM'] },
+  cetak: { file: 'CetakSK', title: 'Cetak SK', roles: ['ADMIN_KURIKULUM'] },
+  arsip: { file: 'ArsipDSO', title: 'Arsip DSO', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA'] },
+  upload: { file: 'UploadSK', title: 'Upload SK', roles: ['ADMIN_KURIKULUM', 'TATA_USAHA'] },
+  password: { file: 'UbahPassword', title: 'Ubah Password', roles: ALL_ROLES },
+  portal: { file: 'PortalGuru', title: 'Portal Guru', roles: ['GURU'] }
+};
+
+var NAV_ITEMS = [
+  { page: 'dashboard', label: 'Dashboard', icon: 'dashboard', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
+  { page: 'guru', label: 'Data Guru', icon: 'users', group: 'main', roles: ['ADMIN_KURIKULUM'] },
+  { page: 'penugasan', label: 'Penugasan', icon: 'list', group: 'main', roles: ['ADMIN_KURIKULUM'] },
+  { page: 'cetak', label: 'Cetak SK', icon: 'printer', group: 'main', roles: ['ADMIN_KURIKULUM'] },
+  { page: 'arsip', label: 'Arsip DSO', icon: 'folder', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA'] },
+  { page: 'upload', label: 'Upload SK', icon: 'upload', group: 'main', roles: ['ADMIN_KURIKULUM', 'TATA_USAHA'] },
+  { page: 'portal', label: 'Portal Guru', icon: 'user', group: 'main', roles: ['GURU'] },
+  { page: 'password', label: 'Ubah Password', icon: 'key', group: 'akun', roles: ALL_ROLES }
+];
+
+var SHEET_SCHEMA = {
+  Users: ['email', 'nama', 'password', 'role', 'guru_id', 'aktif', 'updated_at'],
+  Guru: ['guru_id', 'nip', 'nama', 'max_jam', 'aktif'],
+  Penugasan: ['id', 'guru_id', 'nama_guru', 'mapel', 'kelas', 'jp', 'tugas_tambahan', 'tahun_ajaran', 'semester', 'catatan'],
+  ArsipDSO: ['id', 'tahun_ajaran', 'semester', 'jenis', 'nomor_sk', 'tanggal_sk', 'status', 'file_id', 'signed_file_id', 'uploaded_by', 'uploaded_at', 'catatan'],
+  Pengaturan: ['key', 'value'],
+  Log: ['waktu', 'email', 'aksi', 'detail']
+};
+
+var DEFAULT_SETTINGS = {
+  NAMA_SEKOLAH: 'SMK Negeri 1 Contoh',
+  NIP_KEPSEK: '',
+  NAMA_KEPSEK: '',
+  TEMPLATE_DOCS_ID: '',
+  FOLDER_OUTPUT_ID: '',
+  FOLDER_ARSIP_ID: '',
+  HASH_MODE: 'TRUE',
+  PASSWORD_DEFAULT: 'admin123',
+  PASSWORD_SALT: 'sk-kbm-smk'
+};
+
+var JENIS_SK = ['SK_KBM', 'SK_TUGAS_TAMBAHAN', 'LAINNYA'];
+var STATUS_ARSIP = ['DRAFT', 'APPROVED', 'SIGNED'];
+var BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+var BULAN_INDONESIA = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+var __settingsCache = null;
+
+/* ------------------------------------------------------------------ */
+/* Router                                                             */
+/* ------------------------------------------------------------------ */
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  var page = String(params.page || '').trim().toLowerCase();
+  var session = getSession();
+
+  if (page === 'login') {
+    if (session) {
+      var home = getHomePage(session.role);
+      return renderPage(PAGE_CONFIG[home].file, templateData(session, home));
+    }
+    return renderPage('Index', templateData(null, 'login'));
+  }
+
+  if (!session) {
+    return renderPage('Index', templateData(null, 'login'));
+  }
+
+  if (!page) page = getHomePage(session.role);
+
+  var cfg = PAGE_CONFIG[page];
+  if (!cfg) {
+    return renderPage('Denied', templateData(session, 'denied', {
+      title: 'Halaman tidak ditemukan',
+      heading: 'Halaman tidak ditemukan',
+      message: 'Alamat yang Anda buka tidak tersedia. Gunakan menu di samping untuk melanjutkan.',
+      homePage: getHomePage(session.role)
+    }));
+  }
+
+  if (cfg.roles.indexOf(session.role) === -1) {
+    return renderPage('Denied', templateData(session, 'denied', {
+      title: 'Akses ditolak',
+      heading: 'Akses ditolak',
+      message: 'Peran Anda (' + roleLabel(session.role) + ') tidak memiliki akses ke halaman ini.',
+      homePage: getHomePage(session.role)
+    }));
+  }
+
+  return renderPage(cfg.file, templateData(session, page));
+}
+
+function renderPage(file, data) {
+  var t = HtmlService.createTemplateFromFile(file);
+  Object.keys(data).forEach(function (key) {
+    t[key] = data[key];
+  });
+  return t.evaluate()
+    .setTitle((data.title ? data.title + ' · ' : '') + 'SK-KBM SMK')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function templateData(session, page, extra) {
+  var base = {
+    session: session,
+    page: page,
+    title: page === 'login' ? 'Masuk' : (PAGE_CONFIG[page] ? PAGE_CONFIG[page].title : 'SK-KBM SMK'),
+    schoolName: getSetting('NAMA_SEKOLAH') || 'SMK',
+    appUrlBase: getAppUrl(),
+    homePage: session ? getHomePage(session.role) : 'login'
+  };
+  return Object.assign(base, extra || {});
+}
+
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+function getHomePage(role) {
+  if (role === 'GURU') return 'portal';
+  if (role === 'TATA_USAHA') return 'arsip';
+  return 'dashboard';
+}
+
+function getAppUrl() {
+  try {
+    return ScriptApp.getService().getUrl() || '';
+  } catch (err) {
+    return '';
+  }
+}
+
+function pageUrl(page) {
+  var base = getAppUrl();
+  return base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+}
+
+function jsonForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/* ------------------------------------------------------------------ */
+/* Shell markup                                                       */
+/* ------------------------------------------------------------------ */
+
+function sidebarHtml(session, page) {
+  var mainItems = NAV_ITEMS.filter(function (item) {
+    return item.group === 'main' && item.roles.indexOf(session.role) !== -1;
+  });
+  var accountItems = NAV_ITEMS.filter(function (item) {
+    return item.group === 'akun' && item.roles.indexOf(session.role) !== -1;
+  });
+
+  function renderItem(item) {
+    var active = item.page === page;
+    return '<a class="nav-item' + (active ? ' is-active' : '') + '" href="' + escHtml(pageUrl(item.page)) + '"' +
+      (active ? ' aria-current="page"' : '') + '>' + navIcon(item.icon) + '<span>' + escHtml(item.label) + '</span></a>';
+  }
+
+  var html = '<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">';
+  html += '<div class="sidebar-brand">';
+  html += '<span class="brand-mark" aria-hidden="true">SK</span>';
+  html += '<span class="brand-text"><span class="brand-name">SK-KBM</span><span class="brand-sub">SMK</span></span>';
+  html += '<button type="button" class="icon-btn sidebar-close" data-menu-close aria-label="Tutup menu">' + navIcon('close') + '</button>';
+  html += '</div>';
+  html += '<nav class="nav" aria-label="Menu aplikasi">';
+  html += '<span class="nav-label">Menu</span>';
+  html += mainItems.map(renderItem).join('');
+  if (accountItems.length) {
+    html += '<div class="nav-sep" role="presentation"></div>';
+    html += '<span class="nav-label">Akun</span>';
+    html += accountItems.map(renderItem).join('');
+  }
+  html += '</nav>';
+  html += '<div class="sidebar-foot">';
+  html += '<span class="sidebar-school">' + escHtml(getSetting('NAMA_SEKOLAH') || 'SMK') + '</span>';
+  html += '<span>Sistem SK KBM · v2.0</span>';
+  html += '</div>';
+  html += '</aside>';
+  html += '<div class="sidebar-scrim" data-menu-close hidden></div>';
+  return html;
+}
+
+function topbarHtml(session, page, title) {
+  var initials = initialsOf(session.nama);
+  var html = '<header class="topbar">';
+  html += '<button type="button" class="icon-btn menu-btn" data-menu-toggle aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">' + navIcon('menu') + '</button>';
+  html += '<div class="topbar-heading"><h1>' + escHtml(title) + '</h1><p>' + escHtml(getSetting('NAMA_SEKOLAH') || 'SMK') + '</p></div>';
+  html += '<div class="topbar-user">';
+  html += '<span class="avatar" aria-hidden="true">' + escHtml(initials) + '</span>';
+  html += '<span class="user-meta"><strong>' + escHtml(session.nama) + '</strong><span>' + escHtml(roleLabel(session.role)) + '</span></span>';
+  html += '<button type="button" class="icon-btn" onclick="logoutApp()" aria-label="Keluar dari aplikasi" title="Keluar">' + navIcon('logout') + '</button>';
+  html += '</div></header>';
+  return html;
+}
+
+function initialsOf(name) {
+  var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  var first = parts[0].charAt(0);
+  var second = parts.length > 1 ? parts[1].charAt(0) : '';
+  return (first + second).toUpperCase();
+}
+
+function navIcon(name) {
+  var paths = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+    printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2"/><path d="M16 7l3 3"/><path d="M19 4l2 2"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+  };
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (paths[name] || paths.list) + '</svg>';
+}
+
+/* ------------------------------------------------------------------ */
+/* Spreadsheet access                                                 */
+/* ------------------------------------------------------------------ */
+
+function getDb() {
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  throw new Error('Spreadsheet database tidak ditemukan. Buka spreadsheet SK_KBM_Database lalu jalankan inisialisasi dari menu SK-KBM.');
+}
+
+function getSheet(name) {
+  var sheet = getDb().getSheetByName(name);
+  if (!sheet) {
+    throw new Error('Sheet "' + name + '" belum ada. Jalankan "Inisialisasi Database" dari menu SK-KBM di spreadsheet.');
+  }
+  return sheet;
+}
+
+function getHeaders(sheet) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  return sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (header) {
+    return String(header).trim();
+  });
+}
+
+function readTable(name) {
+  var sheet = getSheet(name);
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  var headers = values[0].map(function (header) { return String(header).trim(); });
+  var rows = [];
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    var hasValue = row.some(function (cell) {
+      return cell !== '' && cell !== null && cell !== undefined;
+    });
+    if (!hasValue) continue;
+    var record = { _row: r + 1 };
+    for (var c = 0; c < headers.length; c++) {
+      if (headers[c]) record[headers[c]] = row[c];
+    }
+    rows.push(record);
+  }
+  return rows;
+}
+
+function appendRecord(name, record) {
+  var sheet = getSheet(name);
+  var headers = getHeaders(sheet);
+  var values = headers.map(function (header) {
+    return record[header] === undefined || record[header] === null ? '' : record[header];
+  });
+  sheet.appendRow(values);
+  return sheet.getLastRow();
+}
+
+function updateRecord(name, rowIndex, patch) {
+  var sheet = getSheet(name);
+  var headers = getHeaders(sheet);
+  Object.keys(patch).forEach(function (key) {
+    var index = headers.indexOf(key);
+    if (index === -1) return;
+    sheet.getRange(rowIndex, index + 1).setValue(patch[key]);
+  });
+}
+
+function deleteRecord(name, rowIndex) {
+  getSheet(name).deleteRow(rowIndex);
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                           */
+/* ------------------------------------------------------------------ */
+
+function getSettings() {
+  if (__settingsCache) return __settingsCache;
+  var settings = Object.assign({}, DEFAULT_SETTINGS);
+  try {
+    readTable('Pengaturan').forEach(function (row) {
+      var key = String(row.key || '').trim();
+      if (key) settings[key] = row.value;
+    });
+  } catch (err) {
+    // Database belum siap; gunakan nilai bawaan.
+  }
+  __settingsCache = settings;
+  return settings;
+}
+
+function getSetting(key) {
+  var settings = getSettings();
+  if (settings[key] === undefined || settings[key] === null) return '';
+  return String(settings[key]).trim();
+}
+
+function saveSetting(key, value) {
+  var rows = readTable('Pengaturan');
+  var existing = null;
+  rows.forEach(function (row) {
+    if (String(row.key || '').trim() === key) existing = row;
+  });
+  if (existing) {
+    updateRecord('Pengaturan', existing._row, { value: value });
+  } else {
+    appendRecord('Pengaturan', { key: key, value: value });
+  }
+  __settingsCache = null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Small utilities                                                    */
+/* ------------------------------------------------------------------ */
+
+function escHtml(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function roleLabel(role) {
+  return ROLE_LABELS[String(role || '').trim()] || String(role || '').trim() || 'Pengguna';
+}
+
+function trimmed(value) {
+  return String(value === undefined || value === null ? '' : value).trim();
+}
+
+function normBool(value) {
+  return value === true || String(value).trim().toUpperCase() === 'TRUE';
+}
+
+function numOr0(value) {
+  var number = Number(value);
+  return isFinite(number) ? number : 0;
+}
+
+function toIso(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? '' : value.toISOString();
+  }
+  return String(value);
+}
+
+function pad2(number) {
+  return ('0' + number).slice(-2);
+}
+
+function toDateIso(value) {
+  if (value === null || value === undefined || value === '') return '';
+  var date = value instanceof Date ? value : parseDateInput(value);
+  if (!date || isNaN(date.getTime())) return String(value).slice(0, 10);
+  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+}
+
+function todayIsoLocal() {
+  var date = new Date();
+  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+}
+
+function normalizeSemester(value) {
+  var semester = String(value === undefined || value === null ? '' : value).trim();
+  return semester === '2' ? '2' : '1';
+}
+
+function currentAcademicYear(date) {
+  var d = date ? new Date(date) : new Date();
+  var month = d.getMonth() + 1;
+  var year = d.getFullYear();
+  return month >= 7 ? year + '/' + (year + 1) : (year - 1) + '/' + year;
+}
+
+function formatTanggalIndonesia(value) {
+  if (!value) return '';
+  var d;
+  if (value instanceof Date) {
+    d = value;
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+    var parts = String(value).split('-');
+    d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  } else {
+    d = new Date(value);
+  }
+  if (isNaN(d.getTime())) return String(value);
+  return d.getDate() + ' ' + BULAN_INDONESIA[d.getMonth()] + ' ' + d.getFullYear();
+}
+
+function parseDateInput(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  var text = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    var parts = text.split('-');
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  var parsed = new Date(text);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function nextIdFrom(prefix, ids, pad) {
+  var max = 0;
+  var pattern = new RegExp('^' + prefix + '(\\d+)$');
+  ids.forEach(function (id) {
+    var match = String(id || '').match(pattern);
+    if (match) max = Math.max(max, Number(match[1]));
+  });
+  return prefix + String(max + 1).padStart(pad || 3, '0');
+}
+
+function parseJpTambahan(text) {
+  var match = String(text || '').match(/(\d+(?:[.,]\d+)?)\s*jp\b/i);
+  if (!match) return 0;
+  return Number(match[1].replace(',', '.')) || 0;
+}
+
+function safeFileName(value) {
+  return String(value || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_');
+}
+
+function driveViewUrl(fileId) {
+  if (!fileId) return '';
+  return 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
+}
+
+function driveDownloadUrl(fileId) {
+  if (!fileId) return '';
+  return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId);
+}

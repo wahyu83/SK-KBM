@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+</head>
+<body class="app" data-page="guru">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Data guru</h2>
+          <p class="sub">Daftar guru yang dapat diberi penugasan mengajar. Nama dan ID di sini dipakai sebagai acuan saat mencetak SK.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="btn-add-guru">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah guru
+          </button>
+        </div>
+      </div>
+
+      <section class="panel" aria-labelledby="guru-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="guru-title">Daftar guru</h3>
+            <p class="panel-sub" id="guru-count">Memuat data...</p>
+          </div>
+          <div class="search-field" style="max-width:280px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="guru-search" class="input" type="search" placeholder="Cari nama, NIP, atau ID" aria-label="Cari guru">
+          </div>
+        </div>
+
+        <div class="table-wrap" id="guru-table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">Guru</th>
+                <th scope="col">NIP / NUPTK</th>
+                <th scope="col" class="num">Max jam</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="guru-body"></tbody>
+          </table>
+        </div>
+        <div id="guru-empty" class="empty" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <dialog class="modal" id="guru-modal" aria-labelledby="guru-modal-title">
+    <form id="guru-form" novalidate>
+      <div class="modal-head">
+        <h2 class="modal-title" id="guru-modal-title">Tambah guru</h2>
+        <p class="modal-sub">Data akan disimpan ke Sheet Guru.</p>
+      </div>
+      <div class="modal-body">
+        <div id="guru-form-error" class="form-error" role="alert"></div>
+        <div class="form-grid" style="margin-top:12px;">
+          <div class="field">
+            <label for="guru-id">ID guru</label>
+            <input id="guru-id" name="guru_id" class="input" placeholder="G001" maxlength="12">
+            <span class="hint" id="guru-id-hint">ID otomatis, dapat disesuaikan saat menambah.</span>
+          </div>
+          <div class="field">
+            <label for="guru-nip">NIP / NUPTK</label>
+            <input id="guru-nip" name="nip" class="input" placeholder="Opsional" maxlength="40">
+          </div>
+          <div class="field col-span-2">
+            <label for="guru-nama">Nama lengkap</label>
+            <input id="guru-nama" name="nama" class="input" placeholder="Nama guru beserta gelar" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="guru-max">Maksimal jam per minggu</label>
+            <input id="guru-max" name="max_jam" class="input" type="number" min="1" max="60" step="1" value="24" required>
+          </div>
+          <div class="field">
+            <label>Status kepegawaian</label>
+            <label class="checkbox" for="guru-aktif">
+              <input id="guru-aktif" name="aktif" type="checkbox" checked>
+              <span>Aktif dan dapat diberi penugasan</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button type="submit" class="btn btn-primary" id="guru-save">Simpan guru</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        rows: [],
+        nextId: 'G001',
+        query: '',
+        editing: null,
+        saving: false
+      };
+
+      const tbody = document.getElementById('guru-body');
+      const tableWrap = document.getElementById('guru-table-wrap');
+      const emptyBox = document.getElementById('guru-empty');
+      const form = document.getElementById('guru-form');
+      const formError = document.getElementById('guru-form-error');
+      const saveButton = document.getElementById('guru-save');
+      const modalTitle = document.getElementById('guru-modal-title');
+      const idInput = document.getElementById('guru-id');
+      const idHint = document.getElementById('guru-id-hint');
+      const nameInput = document.getElementById('guru-nama');
+      const nipInput = document.getElementById('guru-nip');
+      const maxInput = document.getElementById('guru-max');
+      const activeInput = document.getElementById('guru-aktif');
+
+      const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+      const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
+      function showFormError(message) {
+        formError.textContent = message;
+        formError.classList.add('is-visible');
+      }
+
+      function clearFormError() {
+        formError.textContent = '';
+        formError.classList.remove('is-visible');
+      }
+
+      function skeletonRows() {
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+        let html = '';
+        for (let i = 0; i < 4; i++) {
+          html += '<tr><td><div class="skeleton skeleton-line" style="width:160px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:34px;margin-left:auto;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:64px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:60px;margin-left:auto;"></div></td></tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      function renderEmpty(kind) {
+        tableWrap.hidden = true;
+        emptyBox.hidden = false;
+        if (kind === 'search') {
+          emptyBox.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
+            '<h3>Tidak ada guru yang cocok</h3><p>Coba kata kunci lain.</p>';
+          return;
+        }
+        emptyBox.innerHTML =
+          '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>' +
+          '<h3>Belum ada data guru</h3>' +
+          '<p>Tambahkan guru terlebih dahulu sebelum membuat penugasan mengajar.</p>' +
+          '<button type="button" class="btn btn-primary" data-add-guru>Tambah guru pertama</button>';
+        const button = emptyBox.querySelector('[data-add-guru]');
+        if (button) button.addEventListener('click', openCreate);
+      }
+
+      function render() {
+        const query = state.query.toLowerCase();
+        const rows = query ? state.rows.filter(function (row) {
+          return (row.nama + ' ' + row.nip + ' ' + row.guru_id).toLowerCase().indexOf(query) !== -1;
+        }) : state.rows;
+
+        document.getElementById('guru-count').textContent = state.rows.length + ' guru terdaftar' +
+          (query ? ' · ' + rows.length + ' cocok' : '');
+
+        if (!state.rows.length) {
+          renderEmpty('empty');
+          return;
+        }
+        if (!rows.length) {
+          renderEmpty('search');
+          return;
+        }
+
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+        tbody.innerHTML = rows.map(function (row) {
+          const statusChip = row.aktif
+            ? '<span class="chip chip-success"><span class="dot" aria-hidden="true"></span>Aktif</span>'
+            : '<span class="chip chip-neutral"><span class="dot" aria-hidden="true"></span>Nonaktif</span>';
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nama) + '</span><span class="row-sub">ID ' + escapeHtml(row.guru_id) + '</span></td>' +
+            '<td>' + (row.nip ? escapeHtml(row.nip) : '<span class="cell-muted">Belum diisi</span>') + '</td>' +
+            '<td class="num">' + formatNumber(row.max_jam) + ' JP</td>' +
+            '<td>' + statusChip + '</td>' +
+            '<td><div class="table-actions">' +
+            '<button type="button" class="icon-btn" data-action="edit" data-id="' + escapeHtml(row.guru_id) + '" aria-label="Ubah data ' + escapeHtml(row.nama) + '" title="Ubah">' + EDIT_ICON + '</button>' +
+            '<button type="button" class="icon-btn" data-action="delete" data-id="' + escapeHtml(row.guru_id) + '" aria-label="Hapus ' + escapeHtml(row.nama) + '" title="Hapus">' + TRASH_ICON + '</button>' +
+            '</div></td></tr>';
+        }).join('');
+      }
+
+      function resetForm() {
+        form.reset();
+        idInput.readOnly = false;
+        idInput.value = state.nextId;
+        idInput.classList.remove('is-invalid');
+        nameInput.classList.remove('is-invalid');
+        maxInput.classList.remove('is-invalid');
+        maxInput.value = '24';
+        activeInput.checked = true;
+        idHint.textContent = 'ID otomatis, dapat disesuaikan saat menambah.';
+        clearFormError();
+      }
+
+      function openCreate() {
+        state.editing = null;
+        resetForm();
+        modalTitle.textContent = 'Tambah guru';
+        saveButton.textContent = 'Simpan guru';
+        openModal('guru-modal');
+        window.setTimeout(function () { nameInput.focus(); }, 60);
+      }
+
+      function openEdit(guruId) {
+        const row = state.rows.find(function (item) { return item.guru_id === guruId; });
+        if (!row) return;
+
+        state.editing = row;
+        form.reset();
+        clearFormError();
+        modalTitle.textContent = 'Ubah data guru';
+        saveButton.textContent = 'Simpan perubahan';
+        idInput.value = row.guru_id;
+        idInput.readOnly = true;
+        idHint.textContent = 'ID guru tidak dapat diubah agar relasi penugasan tetap aman.';
+        nameInput.value = row.nama;
+        nipInput.value = row.nip;
+        maxInput.value = row.max_jam;
+        activeInput.checked = row.aktif;
+        openModal('guru-modal');
+        window.setTimeout(function () { nameInput.focus(); }, 60);
+      }
+
+      async function load() {
+        skeletonRows();
+        try {
+          const data = await api('getGuruPageData');
+          state.rows = data.guru || [];
+          state.nextId = data.nextId || 'G001';
+          render();
+        } catch (error) {
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML = '<h3>Data gagal dimuat</h3><p>' + escapeHtml(cleanError(error)) + '</p>' +
+            '<button type="button" class="btn btn-secondary" id="retry-guru">Coba lagi</button>';
+          const retry = document.getElementById('retry-guru');
+          if (retry) retry.addEventListener('click', load);
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      function validate() {
+        let valid = true;
+        const guruId = idInput.value.trim();
+        const nama = nameInput.value.trim();
+        const maxJam = Number(maxInput.value);
+
+        idInput.classList.toggle('is-invalid', !guruId);
+        nameInput.classList.toggle('is-invalid', !nama);
+        maxInput.classList.toggle('is-invalid', !isFinite(maxJam) || maxJam < 1 || maxJam > 60 || Math.floor(maxJam) !== maxJam);
+
+        if (!guruId) valid = false;
+        if (!nama) valid = false;
+        if (!isFinite(maxJam) || maxJam < 1 || maxJam > 60 || Math.floor(maxJam) !== maxJam) valid = false;
+
+        if (!valid) {
+          showFormError('Lengkapi ID, nama, dan maksimal jam (angka bulat 1–60).');
+        }
+        return valid;
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (state.saving) return;
+        clearFormError();
+        if (!validate()) return;
+
+        state.saving = true;
+        setBusy(saveButton, true, 'Menyimpan...');
+
+        try {
+          const result = await api('saveGuru', {
+            mode: state.editing ? 'edit' : 'create',
+            guru_id: idInput.value.trim().toUpperCase(),
+            nip: nipInput.value.trim(),
+            nama: nameInput.value.trim(),
+            max_jam: Number(maxInput.value),
+            aktif: activeInput.checked
+          });
+          closeModal('guru-modal');
+          toast(result.message || 'Data guru disimpan.');
+          await load();
+        } catch (error) {
+          showFormError(cleanError(error));
+        } finally {
+          state.saving = false;
+          setBusy(saveButton, false);
+        }
+      });
+
+      tbody.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-action]');
+        if (!button) return;
+        const guruId = button.getAttribute('data-id');
+
+        if (button.getAttribute('data-action') === 'edit') {
+          openEdit(guruId);
+          return;
+        }
+
+        if (button.getAttribute('data-action') === 'delete') {
+          const row = state.rows.find(function (item) { return item.guru_id === guruId; });
+          if (!row) return;
+          confirmDialog({
+            title: 'Hapus data guru?',
+            message: 'Data ' + row.nama + ' akan dihapus permanen. Guru yang masih punya penugasan tidak dapat dihapus.',
+            confirmLabel: 'Hapus guru',
+            tone: 'danger'
+          }).then(async function (confirmed) {
+            if (!confirmed) return;
+            try {
+              const result = await api('deleteGuru', guruId);
+              toast(result.message || 'Data guru dihapus.');
+              await load();
+            } catch (error) {
+              toast(cleanError(error), 'danger');
+            }
+          });
+        }
+      });
+
+      document.getElementById('btn-add-guru').addEventListener('click', openCreate);
+      document.querySelectorAll('[data-close-modal]').forEach(function (button) {
+        button.addEventListener('click', function () { closeModal('guru-modal'); });
+      });
+      document.getElementById('guru-search').addEventListener('input', debounce(function (event) {
+        state.query = event.target.value.trim();
+        render();
+      }, 160));
+
+      load();
+    })();
+  </script>
+</body>
+</html>

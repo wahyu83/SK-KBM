@@ -1,0 +1,301 @@
+<script>
+  (function () {
+    'use strict';
+
+    window.$ = function (selector, root) {
+      return (root || document).querySelector(selector);
+    };
+
+    window.$$ = function (selector, root) {
+      return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+    };
+
+    window.escapeHtml = function (value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    };
+
+    window.formatNumber = function (value) {
+      var number = Number(value);
+      return new Intl.NumberFormat('id-ID').format(isFinite(number) ? number : 0);
+    };
+
+    window.parseLocalDate = function (value) {
+      if (!value) return null;
+      if (value instanceof Date) return value;
+      var text = String(value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        var parts = text.split('-');
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      }
+      var parsed = new Date(text);
+      return isNaN(parsed.getTime()) ? null : parsed;
+    };
+
+    window.formatDate = function (value) {
+      var date = parseLocalDate(value);
+      if (!date) return '—';
+      return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      }).format(date);
+    };
+
+    window.formatDateTime = function (value) {
+      var date = parseLocalDate(value);
+      if (!date) return '—';
+      return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(date);
+    };
+
+    window.formatFileSize = function (bytes) {
+      var size = Number(bytes) || 0;
+      if (size < 1024) return size + ' B';
+      if (size < 1024 * 1024) return (size / 1024).toFixed(0) + ' KB';
+      return (size / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    window.cleanError = function (error) {
+      var message = error && error.message ? String(error.message) : String(error || 'Terjadi kesalahan.');
+      return message.replace(/^Exception:\s*/i, '').trim() || 'Terjadi kesalahan.';
+    };
+
+    window.api = function (fn) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function (resolve, reject) {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(function (error) {
+            reject(new Error(cleanError(error)));
+          })[fn].apply(null, args);
+      });
+    };
+
+    window.setBusy = function (button, busy, label) {
+      if (!button) return;
+      if (busy) {
+        if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
+        button.disabled = true;
+        button.classList.add('is-busy');
+        button.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>' +
+          escapeHtml(label || 'Memproses...') + '</span>';
+      } else {
+        button.disabled = false;
+        button.classList.remove('is-busy');
+        if (button.dataset.originalHtml) {
+          button.innerHTML = button.dataset.originalHtml;
+          delete button.dataset.originalHtml;
+        }
+      }
+    };
+
+    var TOAST_ICONS = {
+      success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+      danger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+
+    window.toast = function (message, type) {
+      var kind = type === 'danger' || type === 'warning' ? type : 'success';
+      var region = document.getElementById('toast-region');
+      if (!region) {
+        region = document.createElement('div');
+        region.id = 'toast-region';
+        region.className = 'toast-region';
+        region.setAttribute('aria-live', 'polite');
+        document.body.appendChild(region);
+      }
+
+      var node = document.createElement('div');
+      node.className = 'toast toast-' + kind;
+      node.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
+      node.innerHTML = (TOAST_ICONS[kind] || TOAST_ICONS.success) +
+        '<div>' + escapeHtml(message) + '</div>' +
+        '<button type="button" class="toast-close" aria-label="Tutup notifikasi">×</button>';
+      region.appendChild(node);
+
+      requestAnimationFrame(function () {
+        node.classList.add('is-in');
+      });
+
+      var remove = function () {
+        node.classList.remove('is-in');
+        window.setTimeout(function () {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        }, 190);
+      };
+
+      node.querySelector('.toast-close').addEventListener('click', remove);
+      window.setTimeout(remove, 5200);
+    };
+
+    window.debounce = function (fn, wait) {
+      var timer = null;
+      return function () {
+        var context = this;
+        var args = arguments;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () {
+          fn.apply(context, args);
+        }, wait || 220);
+      };
+    };
+
+    window.openModal = function (id) {
+      var dialog = document.getElementById(id);
+      if (!dialog) return;
+      dialog.querySelectorAll('.form-error').forEach(function (node) {
+        node.textContent = '';
+        node.classList.remove('is-visible');
+      });
+      if (!dialog.open) dialog.showModal();
+    };
+
+    window.closeModal = function (id) {
+      var dialog = document.getElementById(id);
+      if (dialog && dialog.open) dialog.close();
+    };
+
+    window.confirmDialog = function (options) {
+      options = options || {};
+      var dialog = document.createElement('dialog');
+      dialog.className = 'modal modal-sm';
+      dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
+      dialog.innerHTML =
+        '<div class="modal-head"><h2 class="modal-title" id="confirm-dialog-title">' + escapeHtml(options.title || 'Konfirmasi') + '</h2>' +
+        (options.message ? '<p class="modal-sub">' + escapeHtml(options.message) + '</p>' : '') + '</div>' +
+        '<div class="modal-foot">' +
+        '<button type="button" class="btn btn-secondary" data-cancel>' + escapeHtml(options.cancelLabel || 'Batal') + '</button>' +
+        '<button type="button" class="btn ' + (options.tone === 'danger' ? 'btn-danger' : 'btn-primary') + '" data-confirm>' +
+        escapeHtml(options.confirmLabel || 'Lanjutkan') + '</button></div>';
+
+      document.body.appendChild(dialog);
+
+      return new Promise(function (resolve) {
+        var finished = false;
+
+        function finish(result) {
+          if (finished) return;
+          finished = true;
+          dialog.close();
+          window.setTimeout(function () {
+            if (dialog.parentNode) dialog.parentNode.removeChild(dialog);
+          }, 0);
+          resolve(result);
+        }
+
+        dialog.querySelector('[data-confirm]').addEventListener('click', function () {
+          finish(true);
+        });
+        dialog.querySelector('[data-cancel]').addEventListener('click', function () {
+          finish(false);
+        });
+        dialog.addEventListener('cancel', function (event) {
+          event.preventDefault();
+          finish(false);
+        });
+        dialog.addEventListener('click', function (event) {
+          if (event.target === dialog) finish(false);
+        });
+
+        dialog.showModal();
+        dialog.querySelector('[data-confirm]').focus();
+      });
+    };
+
+    window.appPath = function (page) {
+      var base = BOOTSTRAP && BOOTSTRAP.appUrlBase ? BOOTSTRAP.appUrlBase : '';
+      return base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+    };
+
+    window.logoutApp = function () {
+      confirmDialog({
+        title: 'Keluar dari aplikasi?',
+        message: 'Sesi Anda akan diakhiri dan Anda perlu masuk kembali.',
+        confirmLabel: 'Keluar',
+        cancelLabel: 'Tetap di sini',
+        tone: 'danger'
+      }).then(function (confirmed) {
+        if (!confirmed) return;
+        api('logout').then(function () {
+          window.location.href = appPath('login');
+        }).catch(function () {
+          window.location.href = appPath('login');
+        });
+      });
+    };
+
+    function closeMenu() {
+      var sidebar = document.getElementById('sidebar');
+      var scrim = document.getElementById('sidebar-scrim') || document.querySelector('.sidebar-scrim');
+      var toggle = document.querySelector('[data-menu-toggle]');
+      if (sidebar) sidebar.classList.remove('is-open');
+      if (scrim) {
+        scrim.classList.remove('is-open');
+        window.setTimeout(function () {
+          if (!scrim.classList.contains('is-open')) scrim.hidden = true;
+        }, 210);
+      }
+      if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    }
+
+    function openMenu() {
+      var sidebar = document.getElementById('sidebar');
+      var scrim = document.querySelector('.sidebar-scrim');
+      var toggle = document.querySelector('[data-menu-toggle]');
+      if (sidebar) sidebar.classList.add('is-open');
+      if (scrim) {
+        scrim.hidden = false;
+        requestAnimationFrame(function () {
+          scrim.classList.add('is-open');
+        });
+      }
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    }
+
+    function initShell() {
+      var toggle = document.querySelector('[data-menu-toggle]');
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var sidebar = document.getElementById('sidebar');
+          if (sidebar && sidebar.classList.contains('is-open')) closeMenu();
+          else openMenu();
+        });
+      }
+
+      $$('[data-menu-close]').forEach(function (node) {
+        node.addEventListener('click', closeMenu);
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeMenu();
+      });
+
+      window.addEventListener('resize', function () {
+        if (window.innerWidth >= 1024) closeMenu();
+      });
+
+      $$('dialog.modal').forEach(function (dialog) {
+        dialog.addEventListener('click', function (event) {
+          if (event.target === dialog) dialog.close();
+        });
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initShell);
+    } else {
+      initShell();
+    }
+  })();
+</script>

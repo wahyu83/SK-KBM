@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+</head>
+<body class="app" data-page="denied">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="panel" style="max-width:640px;margin:32px auto 0;">
+        <div class="empty">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3><?= heading ?></h3>
+          <p><?= message ?></p>
+          <a class="btn btn-primary" href="<?= pageUrl(homePage) ?>">Kembali ke halaman utama</a>
+        </div>
+      </div>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+</body>
+</html>

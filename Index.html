@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .login-error {
+      margin-bottom: 16px;
+    }
+    .login-submit .spinner {
+      color: var(--primary-ink);
+    }
+  </style>
+</head>
+<body class="login">
+  <div class="login-shell">
+    <section class="login-story" aria-label="Tentang aplikasi">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">SK</span>
+        <span class="brand-text">
+          <span class="brand-name">SK-KBM</span>
+          <span class="brand-sub">SMK</span>
+        </span>
+      </div>
+
+      <div class="login-story-copy">
+        <span class="login-eyebrow">Sistem Cetak SK</span>
+        <h1>SK pembagian tugas mengajar, tanpa ketik ulang.</h1>
+        <p>Kelola data penugasan guru, cetak dokumen SK resmi, dan rapikan arsip DSO dalam satu tempat.</p>
+      </div>
+
+      <ul class="login-points">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Data guru dan jam mengajar tersimpan rapi di spreadsheet.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>PDF SK dibuat otomatis dari template resmi sekolah.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Arsip bertanda tangan siap dicari saat akreditasi.</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="login-form" aria-label="Form masuk">
+      <h2>Masuk ke aplikasi</h2>
+      <p class="login-hint">Gunakan email dan password yang terdaftar di Sheet Users.</p>
+
+      <div id="login-error" class="form-error login-error" role="alert" hidden></div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" class="input" autocomplete="username"
+            placeholder="nama@sekolah.sch.id" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-row">
+            <input id="password" name="password" type="password" class="input"
+              autocomplete="current-password" placeholder="Masukkan password" required>
+            <button type="button" class="password-toggle" id="toggle-password"
+              aria-label="Tampilkan password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block login-submit" id="login-submit">Masuk</button>
+      </form>
+
+      <p class="login-meta">Password dikelola melalui Sheet <strong>Users</strong> dan dapat diubah lewat halaman Ubah Password setelah masuk.</p>
+      <p class="login-foot"><?= schoolName ?> · SK-KBM SMK</p>
+    </section>
+  </div>
+
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, schoolName: schoolName, appUrlBase: appUrlBase }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const form = document.getElementById('login-form');
+      const submitButton = document.getElementById('login-submit');
+      const errorBox = document.getElementById('login-error');
+      const passwordInput = document.getElementById('password');
+      const toggleButton = document.getElementById('toggle-password');
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.add('is-visible');
+      }
+
+      function clearError() {
+        errorBox.textContent = '';
+        errorBox.classList.remove('is-visible');
+      }
+
+      toggleButton.addEventListener('click', function () {
+        const showing = passwordInput.type === 'text';
+        passwordInput.type = showing ? 'password' : 'text';
+        toggleButton.setAttribute('aria-pressed', String(!showing));
+        toggleButton.setAttribute('aria-label', showing ? 'Tampilkan password' : 'Sembunyikan password');
+      });
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        clearError();
+
+        const email = document.getElementById('email').value.trim();
+        const password = passwordInput.value;
+
+        if (!email || !password) {
+          showError('Email dan password wajib diisi.');
+          return;
+        }
+
+        setBusy(submitButton, true, 'Memeriksa...');
+
+        api('login', email, password).then(function (result) {
+          if (result && result.ok) {
+            window.location.href = result.redirect || appPath('dashboard');
+            return;
+          }
+          setBusy(submitButton, false);
+          showError(result && result.message ? result.message : 'Tidak dapat masuk. Periksa kembali data Anda.');
+          passwordInput.focus();
+        }).catch(function (error) {
+          setBusy(submitButton, false);
+          showError(cleanError(error));
+          passwordInput.focus();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

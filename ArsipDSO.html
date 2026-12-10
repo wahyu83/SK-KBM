@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .arsip-table {
+      min-width: 1040px;
+    }
+    .arsip-filters {
+      width: 100%;
+    }
+    .arsip-filters .field {
+      min-width: 128px;
+    }
+    .file-links {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .arsip-note {
+      padding: 10px 13px;
+      border: 1px solid var(--primary-soft);
+      border-radius: 9px;
+      background: var(--primary-softer);
+      color: #7a3c15;
+      font-size: 0.76rem;
+    }
+    .uploaded-cell {
+      max-width: 180px;
+    }
+    .uploaded-cell span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .uploaded-cell .who {
+      font-size: 0.75rem;
+      color: var(--text);
+    }
+    .uploaded-cell .when {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body class="app" data-page="arsip">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Arsip DSO</h2>
+          <p class="sub">Cari SK berdasarkan periode, jenis, nomor, atau status. Versi bertanda tangan selalu diutamakan saat mengunduh.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="<?= pageUrl('cetak') ?>" id="link-cetak" hidden>Cetak SK baru</a>
+          <a class="btn btn-primary" href="<?= pageUrl('upload') ?>" id="link-upload" hidden>Upload SK</a>
+        </div>
+      </div>
+
+      <section class="panel" aria-labelledby="arsip-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="arsip-title">Daftar arsip</h3>
+            <p class="panel-sub" id="arsip-sub">Memuat data...</p>
+          </div>
+          <div class="filters arsip-filters">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="arsip-search" class="input" type="search" placeholder="Cari nomor SK atau catatan" aria-label="Cari arsip">
+            </div>
+            <div class="field">
+              <label for="arsip-ta">Tahun ajaran</label>
+              <select id="arsip-ta" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="arsip-semester">Semester</label>
+              <select id="arsip-semester" class="select">
+                <option value="">Semua</option>
+                <option value="1">1 · Ganjil</option>
+                <option value="2">2 · Genap</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="arsip-jenis">Jenis</label>
+              <select id="arsip-jenis" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="arsip-status">Status</label>
+              <select id="arsip-status" class="select"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="arsip-note" style="margin:12px 20px 0;" hidden></div>
+
+        <div class="table-wrap" id="arsip-table-wrap" style="margin-top:12px;">
+          <table class="data arsip-table">
+            <thead>
+              <tr>
+                <th scope="col">Nomor SK</th>
+                <th scope="col">Periode</th>
+                <th scope="col">Tanggal</th>
+                <th scope="col">Status</th>
+                <th scope="col">Berkas</th>
+                <th scope="col">Diunggah</th>
+                <th scope="col" class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="arsip-body"></tbody>
+          </table>
+        </div>
+        <div id="arsip-empty" class="empty" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        canApprove: false,
+        requestId: 0,
+        initialized: false,
+        query: ''
+      };
+
+      const JENIS_LABELS = {
+        SK_KBM: 'SK KBM',
+        SK_TUGAS_TAMBAHAN: 'SK Tugas Tambahan',
+        LAINNYA: 'Lainnya'
+      };
+
+      const STATUS_META = {
+        DRAFT: { label: 'Draft', chip: 'chip-neutral' },
+        APPROVED: { label: 'Approved', chip: 'chip-warning' },
+        SIGNED: { label: 'Signed', chip: 'chip-success' }
+      };
+
+      const tbody = document.getElementById('arsip-body');
+      const tableWrap = document.getElementById('arsip-table-wrap');
+      const emptyBox = document.getElementById('arsip-empty');
+      const noteBox = document.getElementById('arsip-note');
+      const taSelect = document.getElementById('arsip-ta');
+      const semSelect = document.getElementById('arsip-semester');
+      const jenisSelect = document.getElementById('arsip-jenis');
+      const statusSelect = document.getElementById('arsip-status');
+
+      const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+      const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+      function readFilter() {
+        return {
+          query: state.query,
+          tahunAjaran: taSelect.value,
+          semester: semSelect.value,
+          jenis: jenisSelect.value,
+          status: statusSelect.value
+        };
+      }
+
+      function populateFilters(options) {
+        const currentTa = taSelect.value;
+        taSelect.innerHTML = '<option value="">Semua tahun</option>' + options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        taSelect.value = currentTa || '';
+
+        const currentJenis = jenisSelect.value;
+        jenisSelect.innerHTML = '<option value="">Semua jenis</option>' + options.jenis.map(function (jenis) {
+          return '<option value="' + escapeHtml(jenis) + '">' + escapeHtml(JENIS_LABELS[jenis] || jenis) + '</option>';
+        }).join('');
+        jenisSelect.value = currentJenis || '';
+
+        const currentStatus = statusSelect.value;
+        statusSelect.innerHTML = '<option value="">Semua status</option>' + options.status.map(function (status) {
+          return '<option value="' + escapeHtml(status) + '">' + escapeHtml((STATUS_META[status] || {}).label || status) + '</option>';
+        }).join('');
+        statusSelect.value = currentStatus || '';
+      }
+
+      function skeletonRows() {
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+        noteBox.hidden = true;
+        let html = '';
+        for (let i = 0; i < 5; i++) {
+          html += '<tr><td><div class="skeleton skeleton-line" style="width:150px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:96px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:80px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:70px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:120px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:70px;margin-left:auto;"></div></td></tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      function fileLinks(row) {
+        const links = [];
+        if (row.hasSigned) {
+          links.push('<a class="btn btn-secondary btn-sm" href="' + escapeHtml(row.signedDownloadUrl) + '" target="_blank" rel="noopener" title="Unduh versi final">' + DOWNLOAD_ICON + 'Final</a>');
+        }
+        if (row.hasDraft) {
+          links.push('<a class="btn btn-ghost btn-sm" href="' + escapeHtml(row.draftDownloadUrl) + '" target="_blank" rel="noopener" title="Unduh draft PDF">' + DOWNLOAD_ICON + 'Draft</a>');
+        }
+        if (!links.length) return '<span class="cell-muted">Belum ada file</span>';
+        return '<div class="file-links">' + links.join('') + '</div>';
+      }
+
+      function render() {
+        const data = state.data;
+        if (!data) return;
+
+        document.getElementById('arsip-sub').textContent =
+          data.total + ' arsip ditemukan' + (data.truncated ? ' · menampilkan ' + data.rows.length + ' terbaru' : '');
+
+        document.getElementById('link-cetak').hidden = BOOTSTRAP.session.role !== 'ADMIN_KURIKULUM';
+        document.getElementById('link-upload').hidden = ['ADMIN_KURIKULUM', 'TATA_USAHA'].indexOf(BOOTSTRAP.session.role) === -1;
+
+        if (data.truncated) {
+          noteBox.hidden = false;
+          noteBox.innerHTML = '<div class="arsip-note">Menampilkan ' + data.rows.length + ' dari ' + data.total +
+            ' arsip. Persempit filter untuk melihat sisanya.</div>';
+        } else {
+          noteBox.hidden = true;
+          noteBox.innerHTML = '';
+        }
+
+        if (!data.rows.length) {
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>' +
+            '<h3>Belum ada arsip yang cocok</h3>' +
+            '<p>Ubah filter, atau buat SK baru dari halaman Cetak SK.</p>' +
+            '<div class="link-row" style="justify-content:center;">' +
+            '<button type="button" class="btn btn-secondary" id="reset-filter">Reset filter</button>' +
+            (BOOTSTRAP.session.role === 'ADMIN_KURIKULUM'
+              ? '<a class="btn btn-primary" href="' + escapeHtml(appPath('cetak')) + '">Cetak SK baru</a>'
+              : '') +
+            '</div>';
+          const reset = document.getElementById('reset-filter');
+          if (reset) reset.addEventListener('click', resetFilters);
+          return;
+        }
+
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+
+        tbody.innerHTML = data.rows.map(function (row) {
+          const statusMeta = STATUS_META[row.status] || { label: row.status, chip: 'chip-neutral' };
+          const periode = escapeHtml(row.tahun_ajaran || '—') + '<span class="row-sub">Semester ' + escapeHtml(row.semester) + '</span>';
+          const uploaded = row.uploaded_by
+            ? '<div class="uploaded-cell"><span class="who" title="' + escapeHtml(row.uploaded_by) + '">' + escapeHtml(row.uploaded_by) + '</span>' +
+              '<span class="when">' + escapeHtml(row.uploaded_at ? formatDateTime(row.uploaded_at) : '') + '</span></div>'
+            : '<span class="cell-muted">—</span>';
+
+          const approve = row.status === 'DRAFT' && data.canApprove
+            ? '<button type="button" class="btn btn-secondary btn-sm" data-action="approve" data-id="' + escapeHtml(row.id) + '">' + CHECK_ICON + 'Approve</button>'
+            : '<span class="cell-muted">—</span>';
+
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nomor_sk || 'Tanpa nomor') + '</span>' +
+            '<span class="row-sub">' + escapeHtml(JENIS_LABELS[row.jenis] || row.jenis) + '</span></td>' +
+            '<td class="cell-nowrap">' + periode + '</td>' +
+            '<td class="cell-nowrap">' + escapeHtml(row.tanggal_sk ? formatDate(row.tanggal_sk) : '—') + '</td>' +
+            '<td><span class="chip ' + statusMeta.chip + '"><span class="dot" aria-hidden="true"></span>' + escapeHtml(statusMeta.label) + '</span></td>' +
+            '<td>' + fileLinks(row) + '</td>' +
+            '<td>' + uploaded + '</td>' +
+            '<td><div class="table-actions">' + approve + '</div></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      async function load() {
+        const requestId = ++state.requestId;
+        skeletonRows();
+        try {
+          const data = await api('getArsipPageData', readFilter());
+          if (requestId !== state.requestId) return;
+          state.data = data;
+          state.canApprove = data.canApprove;
+          if (!state.initialized) {
+            populateFilters(data.options);
+            state.initialized = true;
+          }
+          render();
+        } catch (error) {
+          if (requestId !== state.requestId) return;
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML = '<h3>Arsip gagal dimuat</h3><p>' + escapeHtml(cleanError(error)) + '</p>' +
+            '<button type="button" class="btn btn-secondary" id="retry-arsip">Coba lagi</button>';
+          const retry = document.getElementById('retry-arsip');
+          if (retry) retry.addEventListener('click', load);
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      function resetFilters() {
+        taSelect.value = '';
+        semSelect.value = '';
+        jenisSelect.value = '';
+        statusSelect.value = '';
+        state.query = '';
+        document.getElementById('arsip-search').value = '';
+        load();
+      }
+
+      tbody.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-action="approve"]');
+        if (!button) return;
+        const id = button.getAttribute('data-id');
+        const row = state.data.rows.find(function (item) { return item.id === id; });
+        if (!row) return;
+
+        confirmDialog({
+          title: 'Tandai SK sebagai APPROVED?',
+          message: row.nomor_sk + ' · ' + row.tahun_ajaran + ' semester ' + row.semester + ' akan disetujui.',
+          confirmLabel: 'Tandai approved'
+        }).then(async function (confirmed) {
+          if (!confirmed) return;
+          try {
+            const result = await api('updateStatusArsip', { id: id, status: 'APPROVED' });
+            toast(result.message || 'SK ditandai APPROVED.');
+            await load();
+          } catch (error) {
+            toast(cleanError(error), 'danger');
+          }
+        });
+      });
+
+      [taSelect, semSelect, jenisSelect, statusSelect].forEach(function (select) {
+        select.addEventListener('change', load);
+      });
+      document.getElementById('arsip-search').addEventListener('input', debounce(function (event) {
+        state.query = event.target.value.trim();
+        load();
+      }, 300));
+
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .nomor-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .nomor-row .input {
+      flex: 1;
+      min-width: 0;
+    }
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preview-empty {
+      padding: 24px 6px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.81rem;
+    }
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+    }
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+    .checklist-item svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      color: var(--success);
+    }
+    .checklist-item.is-missing {
+      color: var(--danger);
+    }
+    .checklist-item.is-missing svg {
+      color: var(--danger);
+    }
+    .flow-note {
+      margin-top: 14px;
+      padding-top: 13px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body class="app" data-page="cetak">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Cetak SK KBM</h2>
+          <p class="sub">Isi nomor dan periode, lalu sistem akan menyalin template Docs, mengisi tabel penugasan, dan menyimpan PDF ke Drive sebagai DRAFT.</p>
+        </div>
+      </div>
+
+      <div id="setup-alert" class="mb-18" hidden></div>
+
+      <div class="split-grid">
+        <section class="panel" aria-labelledby="form-title">
+          <div class="panel-head bordered">
+            <div>
+              <h3 class="panel-title" id="form-title">Data dokumen SK</h3>
+              <p class="panel-sub">Periksa kembali sebelum mencetak.</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <form id="sk-form" novalidate>
+              <div class="form-grid">
+                <div class="field col-span-2">
+                  <label for="sk-nomor">Nomor SK</label>
+                  <div class="nomor-row">
+                    <input id="sk-nomor" class="input" placeholder="001/SK-KBM/XII/2026" maxlength="80" required>
+                    <button type="button" class="btn btn-secondary" id="btn-auto-nomor">Nomor otomatis</button>
+                  </div>
+                  <span class="hint">Format bawaan: urut/SK-KBM/bulan-romawi/tahun.</span>
+                </div>
+                <div class="field">
+                  <label for="sk-ta">Tahun ajaran</label>
+                  <select id="sk-ta" class="select"></select>
+                </div>
+                <div class="field">
+                  <label for="sk-semester">Semester</label>
+                  <select id="sk-semester" class="select">
+                    <option value="1">1 · Ganjil</option>
+                    <option value="2">2 · Genap</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="sk-tanggal">Tanggal penetapan</label>
+                  <input id="sk-tanggal" class="input" type="date" required>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <span class="hint">Dokumen akan dicatat ke Sheet ArsipDSO dengan status DRAFT.</span>
+                </div>
+              </div>
+
+              <div style="margin-top:18px;">
+                <button type="submit" class="btn btn-primary" id="btn-generate">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                  Cetak SK sekarang
+                </button>
+              </div>
+              <div id="sk-form-error" class="form-error" role="alert" style="margin-top:12px;"></div>
+            </form>
+
+            <div id="sk-result" style="margin-top:16px;" hidden></div>
+
+            <p class="flow-note">
+              Setelah PDF dibuat, Kepala Sekolah dapat menandai SK sebagai <strong>APPROVED</strong> di halaman Arsip DSO.
+              Versi bertanda tangan diunggah oleh Tata Usaha melalui halaman Upload SK.
+            </p>
+          </div>
+        </section>
+
+        <aside class="panel" aria-labelledby="preview-title">
+          <div class="panel-head bordered">
+            <div class="preview-head">
+              <div>
+                <h3 class="panel-title" id="preview-title">Pratinjau penugasan</h3>
+                <p class="panel-sub" id="preview-sub">Data yang akan masuk ke tabel SK.</p>
+              </div>
+              <span class="period-label" id="preview-period">—</span>
+            </div>
+          </div>
+          <div class="panel-body" id="preview-body">
+            <div class="loading-block"><span class="spinner" aria-hidden="true"></span> Memuat pratinjau...</div>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        preview: null,
+        settingsReady: null,
+        previewRequest: 0,
+        generating: false,
+        previewing: false
+      };
+
+      const form = document.getElementById('sk-form');
+      const nomorInput = document.getElementById('sk-nomor');
+      const taSelect = document.getElementById('sk-ta');
+      const semSelect = document.getElementById('sk-semester');
+      const tanggalInput = document.getElementById('sk-tanggal');
+      const generateButton = document.getElementById('btn-generate');
+      const autoButton = document.getElementById('btn-auto-nomor');
+      const formError = document.getElementById('sk-form-error');
+      const resultBox = document.getElementById('sk-result');
+      const previewBody = document.getElementById('preview-body');
+      const previewSub = document.getElementById('preview-sub');
+      const previewPeriod = document.getElementById('preview-period');
+
+      const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+      const MISSING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+      function showError(message) {
+        formError.textContent = message;
+        formError.classList.add('is-visible');
+      }
+
+      function clearError() {
+        formError.textContent = '';
+        formError.classList.remove('is-visible');
+      }
+
+      function todayIso() {
+        const now = new Date();
+        const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+
+      function renderSetup() {
+        const box = document.getElementById('setup-alert');
+        const ready = state.settingsReady || {};
+        const missing = [];
+        if (!ready.template) missing.push('TEMPLATE_DOCS_ID');
+        if (!ready.folderOutput) missing.push('FOLDER_OUTPUT_ID');
+        if (!ready.kepsek) missing.push('NAMA_KEPSEK / NIP_KEPSEK');
+        if (!ready.school) missing.push('NAMA_SEKOLAH');
+
+        const blocking = !ready.template || !ready.folderOutput;
+        generateButton.disabled = blocking || state.generating || state.previewing || !(state.preview && state.preview.count);
+
+        if (!missing.length) {
+          box.hidden = true;
+          box.innerHTML = '';
+          return;
+        }
+
+        box.hidden = false;
+        box.innerHTML =
+          '<div class="alert ' + (blocking ? 'alert-danger' : 'alert-warning') + '" role="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<div><strong>' + (blocking ? 'Cetak SK belum dapat dijalankan' : 'Konfigurasi dokumen belum lengkap') + '</strong>' +
+          '<span>Lengkapi Sheet <strong>Pengaturan</strong>:</span>' +
+          '<ul>' + missing.map(function (item) { return '<li>' + escapeHtml(item) + '</li>'; }).join('') + '</ul>' +
+          '<span style="display:block;margin-top:5px;">' + (blocking
+            ? 'Template Docs dan folder output wajib diisi agar PDF dapat dibuat.'
+            : 'Nama sekolah dan pejabat akan kosong pada dokumen jika belum diisi.') + '</span></div></div>';
+      }
+
+      function renderPreview() {
+        const preview = state.preview;
+        if (!preview) return;
+
+        previewPeriod.textContent = preview.tahunAjaran + ' · Sem ' + preview.semester;
+        previewSub.textContent = preview.count + ' baris penugasan akan dimasukkan.';
+
+        if (!preview.count) {
+          previewBody.innerHTML =
+            '<div class="preview-empty">' +
+            '<strong style="display:block;color:var(--ink);margin-bottom:3px;">Belum ada penugasan</strong>' +
+            'Tidak ada data untuk periode ini. Tambahkan penugasan terlebih dahulu.' +
+            '<div style="margin-top:12px;"><a class="btn btn-secondary btn-sm" href="' + escapeHtml(appPath('penugasan')) + '">Buka Data Penugasan</a></div>' +
+            '</div>';
+          renderSetup();
+          return;
+        }
+
+        previewBody.innerHTML =
+          '<div class="preview-box">' +
+          '<div class="preview-stats">' +
+          '<div class="preview-stat"><strong>' + formatNumber(preview.count) + '</strong><span>Baris</span></div>' +
+          '<div class="preview-stat"><strong>' + formatNumber(preview.guruCount) + '</strong><span>Guru</span></div>' +
+          '<div class="preview-stat"><strong>' + formatNumber(preview.totalJp) + '</strong><span>Total JP</span></div>' +
+          '</div>' +
+          '<ul class="preview-list">' +
+          preview.rows.map(function (row) {
+            return '<li><span class="pl-name" title="' + escapeHtml(row.nama_guru) + '">' + escapeHtml(row.nama_guru) + '</span>' +
+              '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+              escapeHtml(row.mapel) + ' · ' + escapeHtml(row.kelas) + ' · ' + row.jp + ' JP</span></li>';
+          }).join('') +
+          '</ul>' +
+          (preview.count > preview.rows.length
+            ? '<p style="margin-top:9px;font-size:0.72rem;color:var(--faint);">+ ' + (preview.count - preview.rows.length) + ' baris lainnya akan ikut tercetak.</p>'
+            : '') +
+          '</div>' +
+          '<div class="checklist">' +
+          '<div class="checklist-item' + (state.settingsReady && state.settingsReady.template ? '' : ' is-missing') + '">' +
+          (state.settingsReady && state.settingsReady.template ? CHECK_ICON : MISSING_ICON) + 'Template Docs siap</div>' +
+          '<div class="checklist-item' + (state.settingsReady && state.settingsReady.folderOutput ? '' : ' is-missing') + '">' +
+          (state.settingsReady && state.settingsReady.folderOutput ? CHECK_ICON : MISSING_ICON) + 'Folder output siap</div>' +
+          '<div class="checklist-item' + (state.settingsReady && state.settingsReady.kepsek ? '' : ' is-missing') + '">' +
+          (state.settingsReady && state.settingsReady.kepsek ? CHECK_ICON : MISSING_ICON) + 'Nama & NIP Kepala Sekolah</div>' +
+          '</div>';
+
+        renderSetup();
+      }
+
+      function renderFilters() {
+        const options = state.data.options;
+        taSelect.innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        taSelect.value = state.data.preview.tahunAjaran || options.defaultTahunAjaran;
+        semSelect.value = state.data.preview.semester;
+      }
+
+      async function load() {
+        try {
+          const data = await api('getSkPageData');
+          state.data = data;
+          state.preview = data.preview;
+          state.settingsReady = data.settingsReady;
+
+          renderFilters();
+          nomorInput.value = data.nextNomor || '';
+          tanggalInput.value = data.today || todayIso();
+          renderPreview();
+        } catch (error) {
+          previewBody.innerHTML = '<div class="preview-empty">Pratinjau gagal dimuat: ' + escapeHtml(cleanError(error)) + '</div>';
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      async function refreshPreview() {
+        const requestId = ++state.previewRequest;
+        state.previewing = true;
+        previewBody.innerHTML = '<div class="loading-block"><span class="spinner" aria-hidden="true"></span> Memuat pratinjau...</div>';
+        renderSetup();
+
+        try {
+          const result = await api('getSkPreview', {
+            tahunAjaran: taSelect.value,
+            semester: semSelect.value
+          });
+          if (requestId !== state.previewRequest) return;
+          state.preview = result.preview;
+          state.settingsReady = result.settingsReady;
+          state.previewing = false;
+          renderPreview();
+        } catch (error) {
+          if (requestId !== state.previewRequest) return;
+          state.previewing = false;
+          previewBody.innerHTML = '<div class="preview-empty">Pratinjau gagal dimuat: ' + escapeHtml(cleanError(error)) + '</div>';
+          renderSetup();
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      autoButton.addEventListener('click', async function () {
+        setBusy(autoButton, true, 'Mengambil...');
+        try {
+          const result = await api('getNextNomorSK');
+          nomorInput.value = result.nomor;
+          nomorInput.focus();
+        } catch (error) {
+          toast(cleanError(error), 'danger');
+        } finally {
+          setBusy(autoButton, false);
+        }
+      });
+
+      taSelect.addEventListener('change', refreshPreview);
+      semSelect.addEventListener('change', refreshPreview);
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (state.generating) return;
+        clearError();
+
+        const nomor = nomorInput.value.trim();
+        const tanggal = tanggalInput.value;
+        let valid = true;
+
+        nomorInput.classList.toggle('is-invalid', !nomor);
+        tanggalInput.classList.toggle('is-invalid', !tanggal);
+        if (!nomor || !tanggal) valid = false;
+        if (!state.preview || !state.preview.count) {
+          showError('Belum ada data penugasan untuk periode yang dipilih.');
+          valid = false;
+        }
+        if (!valid) {
+          showError('Lengkapi nomor SK dan tanggal penetapan.');
+          return;
+        }
+
+        state.generating = true;
+        setBusy(generateButton, true, 'Membuat PDF...');
+        resultBox.hidden = true;
+
+        try {
+          const result = await api('generateSK', {
+            nomorSk: nomor,
+            tahunAjaran: taSelect.value,
+            semester: semSelect.value,
+            tanggal: tanggal
+          });
+
+          resultBox.hidden = false;
+          resultBox.innerHTML =
+            '<div class="result-box" role="status">' +
+            '<strong>SK berhasil dibuat</strong>' +
+            '<p>' + escapeHtml(result.message || '') + '</p>' +
+            '<div class="result-actions">' +
+            '<a class="btn btn-primary btn-sm" href="' + escapeHtml(result.viewUrl) + '" target="_blank" rel="noopener">Buka PDF</a>' +
+            '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(result.downloadUrl) + '" target="_blank" rel="noopener">Unduh PDF</a>' +
+            '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(appPath('arsip')) + '">Lihat Arsip DSO</a>' +
+            '</div></div>';
+          toast('SK ' + result.nomorSk + ' berhasil dibuat.');
+          resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (error) {
+          showError(cleanError(error));
+        } finally {
+          state.generating = false;
+          setBusy(generateButton, false);
+          renderSetup();
+        }
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

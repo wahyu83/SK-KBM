@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .upload-note {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .upload-note strong {
+      color: var(--ink);
+    }
+    .step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .step-num {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: #8f3f0d;
+      font-size: 0.7rem;
+      font-weight: 750;
+    }
+    .file-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .upload-actions {
+      margin-top: 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .result-box {
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body class="app" data-page="upload">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Upload SK bertanda tangan</h2>
+          <p class="sub">Unggah hasil scan PDF yang sudah ditandatangani. Sistem mencatatnya sebagai versi SIGNED dan mempertahankan draft sebelumnya.</p>
+        </div>
+      </div>
+
+      <div id="folder-alert" class="mb-18" hidden></div>
+
+      <div class="split-grid">
+        <section class="panel" aria-labelledby="upload-title">
+          <div class="panel-head bordered">
+            <div>
+              <h3 class="panel-title" id="upload-title">Form unggah</h3>
+              <p class="panel-sub">Metadata wajib diisi agar arsip mudah dicari.</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <form id="upload-form" novalidate>
+              <div id="upload-error" class="form-error" role="alert"></div>
+
+              <div class="field" style="margin-top:12px;">
+                <label for="upload-draft">Isi dari SK draft (opsional)</label>
+                <select id="upload-draft" class="select">
+                  <option value="">Pilih untuk mengisi metadata otomatis</option>
+                </select>
+              </div>
+
+              <div class="field" style="margin-top:14px;">
+                <label>File PDF bertanda tangan</label>
+                <div class="dropzone" id="dropzone">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <strong>Pilih file atau tarik ke sini</strong>
+                  <span>PDF · maksimal 10 MB</span>
+                  <input type="file" id="upload-file" name="file" accept="application/pdf,.pdf" aria-label="Pilih file PDF SK bertanda tangan">
+                </div>
+                <div id="file-chip" class="file-chip" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <span class="file-name" id="file-name">—</span>
+                  <span class="file-size" id="file-size">—</span>
+                  <button type="button" class="icon-btn" id="file-remove" aria-label="Hapus file yang dipilih">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-grid" style="margin-top:14px;">
+                <div class="field col-span-2">
+                  <label for="upload-nomor">Nomor SK</label>
+                  <input id="upload-nomor" name="nomorSk" class="input" placeholder="001/SK-KBM/XII/2026" maxlength="80" required>
+                </div>
+                <div class="field">
+                  <label for="upload-ta">Tahun ajaran</label>
+                  <input id="upload-ta" name="tahunAjaran" class="input" list="ta-options"
+                    placeholder="2026/2027" maxlength="9" autocomplete="off" required>
+                  <datalist id="ta-options"></datalist>
+                </div>
+                <div class="field">
+                  <label for="upload-semester">Semester</label>
+                  <select id="upload-semester" name="semester" class="select">
+                    <option value="1">1 · Ganjil</option>
+                    <option value="2">2 · Genap</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="upload-jenis">Jenis SK</label>
+                  <select id="upload-jenis" name="jenis" class="select"></select>
+                </div>
+                <div class="field">
+                  <label for="upload-tanggal">Tanggal SK</label>
+                  <input id="upload-tanggal" name="tanggalSk" class="input" type="date" required>
+                </div>
+                <div class="field col-span-2">
+                  <label for="upload-catatan">Catatan</label>
+                  <textarea id="upload-catatan" name="catatan" class="textarea" placeholder="Opsional, misalnya nomor agenda atau keterangan scan" maxlength="300"></textarea>
+                </div>
+              </div>
+
+              <div class="upload-actions">
+                <button type="submit" class="btn btn-primary" id="upload-save">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  Unggah SK
+                </button>
+              </div>
+            </form>
+
+            <div id="upload-result" hidden></div>
+          </div>
+        </section>
+
+        <aside class="panel" aria-labelledby="upload-help-title">
+          <div class="panel-head bordered">
+            <div>
+              <h3 class="panel-title" id="upload-help-title">Panduan singkat</h3>
+              <p class="panel-sub">Alur arsip SK bertanda tangan.</p>
+            </div>
+          </div>
+          <div class="panel-body upload-note">
+            <div class="step"><span class="step-num">1</span><span>Cetak PDF SK dari halaman <strong>Cetak SK</strong>, lalu mintakan tanda tangan Kepala Sekolah.</span></div>
+            <div class="step"><span class="step-num">2</span><span>Scan dokumen yang sudah ditandatangani menjadi satu file PDF.</span></div>
+            <div class="step"><span class="step-num">3</span><span>Unggah file dan lengkapi nomor, tanggal, tahun ajaran, serta semester.</span></div>
+            <div class="step"><span class="step-num">4</span><span>Status arsip berubah menjadi <strong>SIGNED</strong> dan file final dapat diunduh dari Arsip DSO maupun Portal Guru.</span></div>
+            <div class="alert alert-info" style="margin-top:4px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <div>Draft PDF lama tidak dihapus. Sistem menyimpan <strong>signed_file_id</strong> sebagai versi final, dan mengutamakannya saat unduh.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        file: null,
+        uploading: false
+      };
+
+      const form = document.getElementById('upload-form');
+      const fileInput = document.getElementById('upload-file');
+      const dropzone = document.getElementById('dropzone');
+      const fileChip = document.getElementById('file-chip');
+      const fileName = document.getElementById('file-name');
+      const fileSize = document.getElementById('file-size');
+      const removeButton = document.getElementById('file-remove');
+      const draftSelect = document.getElementById('upload-draft');
+      const nomorInput = document.getElementById('upload-nomor');
+      const taSelect = document.getElementById('upload-ta');
+      const semSelect = document.getElementById('upload-semester');
+      const jenisSelect = document.getElementById('upload-jenis');
+      const tanggalInput = document.getElementById('upload-tanggal');
+      const catatanInput = document.getElementById('upload-catatan');
+      const saveButton = document.getElementById('upload-save');
+      const errorBox = document.getElementById('upload-error');
+      const resultBox = document.getElementById('upload-result');
+
+      const JENIS_LABELS = {
+        SK_KBM: 'SK KBM',
+        SK_TUGAS_TAMBAHAN: 'SK Tugas Tambahan',
+        LAINNYA: 'Lainnya'
+      };
+
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.add('is-visible');
+      }
+
+      function clearError() {
+        errorBox.textContent = '';
+        errorBox.classList.remove('is-visible');
+      }
+
+      function renderFolderAlert() {
+        const box = document.getElementById('folder-alert');
+        if (state.data.folderReady) {
+          box.hidden = true;
+          box.innerHTML = '';
+          saveButton.disabled = false;
+          return;
+        }
+        box.hidden = false;
+        saveButton.disabled = true;
+        box.innerHTML =
+          '<div class="alert alert-danger" role="alert">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+          '<div><strong>Folder arsip belum dikonfigurasi</strong><span>Isi <strong>FOLDER_ARSIP_ID</strong> di Sheet Pengaturan sebelum mengunggah PDF bertanda tangan.</span></div></div>';
+      }
+
+      function renderOptions() {
+        const options = state.data.options;
+        document.getElementById('ta-options').innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '"></option>';
+        }).join('');
+        taSelect.value = currentTa();
+
+        jenisSelect.innerHTML = options.jenis.map(function (jenis) {
+          return '<option value="' + escapeHtml(jenis) + '">' + escapeHtml(JENIS_LABELS[jenis] || jenis) + '</option>';
+        }).join('');
+
+        const drafts = state.data.drafts || [];
+        draftSelect.innerHTML = '<option value="">Pilih untuk mengisi metadata otomatis</option>' + drafts.map(function (draft) {
+          return '<option value="' + escapeHtml(draft.id) + '">' + escapeHtml(draft.nomor_sk) + ' · ' +
+            escapeHtml(draft.tahun_ajaran) + ' · sem ' + escapeHtml(draft.semester) +
+            ' · ' + escapeHtml(draft.status) + '</option>';
+        }).join('');
+        draftSelect.disabled = !drafts.length;
+      }
+
+      function currentTa() {
+        const options = state.data.options;
+        return options.defaultTahunAjaran || options.tahunAjaran[0] || '';
+      }
+
+      function todayIso() {
+        const now = new Date();
+        const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+
+      async function load() {
+        try {
+          const data = await api('getUploadPageData');
+          state.data = data;
+          renderFolderAlert();
+          renderOptions();
+          nomorInput.value = data.nextNomor || '';
+          tanggalInput.value = data.today || todayIso();
+        } catch (error) {
+          toast(cleanError(error), 'danger');
+          document.getElementById('folder-alert').hidden = false;
+          document.getElementById('folder-alert').innerHTML =
+            '<div class="alert alert-danger" role="alert"><div><strong>Data gagal dimuat</strong><span>' + escapeHtml(cleanError(error)) + '</span></div></div>';
+        }
+      }
+
+      function clearFileSelection() {
+        state.file = null;
+        fileInput.value = '';
+        fileChip.hidden = true;
+        dropzone.hidden = false;
+      }
+
+      function setFile(file) {
+        clearError();
+        if (!file) {
+          clearFileSelection();
+          return;
+        }
+
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        if (!isPdf) {
+          clearFileSelection();
+          showError('File harus berformat PDF.');
+          toast('File harus berformat PDF.', 'danger');
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          clearFileSelection();
+          showError('Ukuran file maksimal 10 MB.');
+          toast('Ukuran file melebihi 10 MB.', 'danger');
+          return;
+        }
+
+        state.file = file;
+        fileName.textContent = file.name;
+        fileSize.textContent = formatFileSize(file.size);
+        fileChip.hidden = false;
+        dropzone.hidden = true;
+      }
+
+      fileInput.addEventListener('change', function (event) {
+        setFile(event.target.files && event.target.files[0]);
+      });
+
+      ['dragenter', 'dragover'].forEach(function (name) {
+        dropzone.addEventListener(name, function (event) {
+          event.preventDefault();
+          dropzone.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'dragend'].forEach(function (name) {
+        dropzone.addEventListener(name, function () {
+          dropzone.classList.remove('is-dragover');
+        });
+      });
+      dropzone.addEventListener('drop', function (event) {
+        event.preventDefault();
+        dropzone.classList.remove('is-dragover');
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (!files || !files.length) return;
+        try {
+          fileInput.files = files;
+        } catch (error) {
+          // Browser lama tidak mengizinkan penugasan FileList.
+        }
+        setFile(files[0]);
+      });
+
+      removeButton.addEventListener('click', function () {
+        setFile(null);
+        fileInput.focus();
+      });
+
+      [nomorInput, taSelect, tanggalInput].forEach(function (input) {
+        input.addEventListener('input', function () {
+          input.classList.remove('is-invalid');
+        });
+      });
+
+      draftSelect.addEventListener('change', function () {
+        const draft = (state.data.drafts || []).find(function (item) {
+          return item.id === draftSelect.value;
+        });
+        if (!draft) return;
+
+        nomorInput.value = draft.nomor_sk || '';
+        if (draft.tahun_ajaran) taSelect.value = draft.tahun_ajaran;
+        semSelect.value = draft.semester || '1';
+        if (draft.jenis) jenisSelect.value = draft.jenis;
+        if (draft.tanggal_sk) tanggalInput.value = String(draft.tanggal_sk).slice(0, 10);
+        nomorInput.focus();
+      });
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (state.uploading) return;
+        clearError();
+
+        const nomor = nomorInput.value.trim();
+        const tahunAjaran = taSelect.value.trim();
+        const tanggal = tanggalInput.value;
+        let valid = true;
+
+        nomorInput.classList.toggle('is-invalid', !nomor);
+        taSelect.classList.toggle('is-invalid', !/^\d{4}\/\d{4}$/.test(tahunAjaran));
+        tanggalInput.classList.toggle('is-invalid', !tanggal);
+        if (!nomor || !tanggal || !/^\d{4}\/\d{4}$/.test(tahunAjaran)) valid = false;
+        if (!state.file) valid = false;
+
+        if (!state.file) {
+          showError('Pilih file PDF SK yang sudah ditandatangani.');
+          return;
+        }
+        if (!valid) {
+          showError('Lengkapi nomor SK, tahun ajaran (2026/2027), dan tanggal SK.');
+          return;
+        }
+
+        state.uploading = true;
+        setBusy(saveButton, true, 'Mengunggah...');
+        resultBox.hidden = true;
+
+        try {
+          const result = await api('uploadSignedSK', form);
+          resultBox.hidden = false;
+          resultBox.innerHTML =
+            '<div class="result-box" role="status">' +
+            '<strong>' + (result.updated ? 'Arsip diperbarui menjadi SIGNED' : 'Arsip baru dibuat dengan status SIGNED') + '</strong>' +
+            '<p>' + escapeHtml(result.message || '') + '</p>' +
+            '<div class="result-actions">' +
+            '<a class="btn btn-primary btn-sm" href="' + escapeHtml(result.viewUrl) + '" target="_blank" rel="noopener">Buka file</a>' +
+            '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(result.downloadUrl) + '" target="_blank" rel="noopener">Unduh PDF</a>' +
+            '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(appPath('arsip')) + '">Lihat Arsip DSO</a>' +
+            '</div></div>';
+          toast('SK bertanda tangan berhasil diunggah.');
+          setFile(null);
+          resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (error) {
+          showError(cleanError(error));
+          toast(cleanError(error), 'danger');
+        } finally {
+          state.uploading = false;
+          setBusy(saveButton, false);
+          renderFolderAlert();
+        }
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

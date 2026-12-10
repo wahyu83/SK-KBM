@@ -1,0 +1,146 @@
+# SK-KBM SMK (Sheets Edition)
+
+Aplikasi web Google Apps Script untuk mengelola penugasan mengajar, mencetak SK KBM ke PDF, dan mengarsipkan SK bertanda tangan. Database memakai satu Google Spreadsheet; dokumen memakai Google Docs template dan Google Drive.
+
+UI memakai tema **orange lembut** dengan permukaan hangat, aksen oranye, dan teks cokelat gelap. Seluruh token warna ada di `Styles.html` pada blok `:root` bila ingin disesuaikan.
+
+## Isi proyek
+
+```
+appsscript.json     Konfigurasi Web App dan scope OAuth
+Code.gs             Router halaman, helper spreadsheet, util
+Auth.gs             Login, logout, session, ubah password, requireRole
+Setup.gs            Inisialisasi sheet, pengaturan awal, admin pertama
+Master.gs           CRUD Guru
+Penugasan.gs        CRUD Penugasan, beban kerja, dashboard, portal guru
+SkGenerator.gs      Generate SK: copy Docs, placeholder, ekspor PDF
+DsoArsip.gs         Pencarian arsip, approval, upload PDF signed
+Log.gs              Audit trail
+Styles.html         Design system orange lembut
+Client.html         Helper JavaScript bersama (API, toast, dialog, menu)
+Index.html          Login
+Dashboard.html      Dashboard beban kerja
+Guru.html           Master data guru
+Penugasan.html      Data penugasan
+CetakSK.html        Generator SK
+UbahPassword.html   Ubah password
+UploadSK.html       Upload SK bertanda tangan
+ArsipDSO.html       Arsip dan pencarian
+PortalGuru.html     Portal guru
+Denied.html         Halaman akses ditolak
+```
+
+## 1. Menyiapkan spreadsheet
+
+1. Buat Google Spreadsheet baru bernama `SK_KBM_Database`.
+2. Buka **Extensions → Apps Script**.
+3. Buat file sesuai daftar di atas (atau gunakan `clasp`), lalu salin seluruh isi file.
+4. Simpan, lalu muat ulang spreadsheet.
+5. Dari menu **SK-KBM → Inisialisasi Database**, jalankan inisialisasi.
+
+Inisialisasi membuat sheet `Users`, `Guru`, `Penugasan`, `ArsipDSO`, `Pengaturan`, dan `Log`, mengisi header, nilai pengaturan awal, serta satu akun admin:
+
+```
+Email    : admin@sekolah.sch.id
+Password : admin123
+```
+
+Segera masuk dan ubah password melalui halaman **Ubah Password**.
+
+## 2. Mengisi Sheet Pengaturan
+
+| Key | Contoh nilai | Keterangan |
+|---|---|---|
+| `NAMA_SEKOLAH` | `SMK Negeri 1 Contoh` | Kop dokumen |
+| `NAMA_KEPSEK` | `Drs. Nama Kepala Sekolah, M.Pd.` | Nama penanda tangan |
+| `NIP_KEPSEK` | `19700101 199501 1 001` | NIP penanda tangan |
+| `TEMPLATE_DOCS_ID` | `1AbCd...` | ID Google Docs template SK |
+| `FOLDER_OUTPUT_ID` | `1XyZ...` | Folder Drive untuk PDF hasil generate |
+| `FOLDER_ARSIP_ID` | `1Qwe...` | Folder Drive untuk PDF bertanda tangan |
+| `HASH_MODE` | `TRUE` | `TRUE` = hash SHA-256, `FALSE` = plaintext |
+| `PASSWORD_DEFAULT` | `admin123` | Password awal akun baru |
+| `PASSWORD_SALT` | `sk-kbm-smk` | Salt hash, jangan diubah setelah ada user |
+
+ID folder/file diambil dari URL Google Drive, misalnya:
+`https://drive.google.com/drive/folders/1XyZ...` → ID-nya `1XyZ...`.
+
+## 3. Menyiapkan template Google Docs
+
+Template adalah file Google Docs biasa. Buat kop sekolah, logo, dan format tanda tangan seperti dokumen resmi. Di dalam body, gunakan placeholder berikut:
+
+| Placeholder | Diganti dengan |
+|---|---|
+| `{{nomor_sk}}` | Nomor SK |
+| `{{tahun_ajaran}}` | `2026/2027` |
+| `{{semester}}` | `1` atau `2` |
+| `{{semester_text}}` | `Ganjil` atau `Genap` |
+| `{{tanggal}}` | Tanggal dalam format Indonesia |
+| `{{nama_sekolah}}` | Dari Sheet Pengaturan |
+| `{{nama_kepsek}}` | Dari Sheet Pengaturan |
+| `{{nip_kepsek}}` | Dari Sheet Pengaturan |
+
+Template **wajib memiliki satu tabel** dengan **6 kolom** dan minimal satu baris header, dengan urutan:
+
+```
+No | Guru | Mapel | Kelas | JP | Tugas Tambahan
+```
+
+Generator menambahkan baris data setelah baris yang sudah ada. Sisakan hanya baris header di tabel template agar data tidak berulang. Placeholder hanya diganti di body dokumen, bukan di header/footer.
+
+## 4. Deploy Web App
+
+1. Di Apps Script, klik **Deploy → New deployment → Web app**.
+2. **Execute as**: `User accessing the web app`.
+3. **Who has access**: `Anyone within <domain>` untuk Google Workspace sekolah.
+4. Deploy dan berikan URL `/exec` kepada pengguna.
+
+`appsscript.json` sudah diset `executeAs: USER_ACCESSING` dan `access: DOMAIN`. Bila sekolah memakai akun Google biasa (bukan Workspace), ubah `access` menjadi `ANYONE` saat deploy. Jangan memakai `ANYONE_ANONYMOUS` bila ingin session per pengguna tetap bekerja, karena session memakai `PropertiesService.getUserProperties()`.
+
+**Penting untuk unduhan:** PDF dibuat di Drive akun yang menjalankan generate/upload. Agar Kepala Sekolah, TU, dan Guru dapat membuka tautan unduhan, bagikan folder `FOLDER_OUTPUT_ID` dan `FOLDER_ARSIP_ID` ke pengguna terkait (misalnya seluruh domain sekolah dengan akses Viewer), atau gunakan folder bersama yang sudah di-share.
+
+## 5. Role dan akses
+
+| Role | Halaman |
+|---|---|
+| `ADMIN_KURIKULUM` | Dashboard, Guru, Penugasan, Cetak SK, Arsip, Upload, Ubah Password |
+| `KEPALA_SEKOLAH` | Dashboard, Arsip, Ubah Password |
+| `TATA_USAHA` | Arsip, Upload SK, Ubah Password |
+| `GURU` | Portal Guru, Ubah Password |
+
+Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` dengan ID dari Sheet `Guru` agar portal menampilkan penugasan pribadi.
+
+## 6. Alur kerja
+
+1. **Admin** menambah guru di halaman Data Guru.
+2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP).
+3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
+4. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF masuk folder output dan Sheet `ArsipDSO` dengan status `DRAFT`.
+5. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO.
+6. **TU** mencetak fisik, meminta tanda tangan, scan menjadi PDF, lalu mengunggahnya di halaman Upload SK. Status berubah menjadi `SIGNED`.
+7. **Guru** mengunduh SK final dari Portal Guru.
+
+## 7. Keamanan password
+
+- `HASH_MODE=TRUE` (disarankan): password disimpan sebagai SHA-256 + salt. Gunakan halaman Ubah Password, jangan mengedit kolom password secara manual.
+- `HASH_MODE=FALSE`: password disimpan sebagai plaintext di Sheet `Users` kolom C. Proteksi range kolom tersebut dan batasi akses spreadsheet.
+- Admin dapat mengubah password pengguna lain. Perubahan password sendiri selalu meminta password lama.
+
+## 8. Troubleshooting
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| `Sheet "..." belum ada` | Jalankan **SK-KBM → Inisialisasi Database**. |
+| `TEMPLATE_DOCS_ID belum diisi` | Isi Sheet `Pengaturan` dengan ID Google Docs template. |
+| `Template Docs tidak ditemukan` | Pastikan akun pemilik deployment punya akses ke file template. |
+| `Tabel pada template minimal harus memiliki 6 kolom` | Perbaiki tabel template sesuai urutan kolom. |
+| `Nomor SK ini sudah memiliki arsip SIGNED` | Gunakan nomor lain atau unggah ulang versi bertanda tangan lewat Upload SK. |
+| `File harus berformat PDF` / `maksimal 10 MB` | Validasi file dilakukan di server; kompres/scan ulang file. |
+| Sesi berakhir terus | Pastikan deployment memakai `User accessing`, bukan anonymous. |
+| Login gagal setelah edit manual Sheet | Jika `HASH_MODE=TRUE`, password manual harus berupa hash. Gunakan halaman Ubah Password. |
+
+## 9. Catatan pengembangan
+
+- Semua operasi tulis memakai `appendRow` / `setValue` dan membaca ulang data, cocok untuk skala ≤ ±2.000 baris penugasan per semester.
+- Audit trail ditulis ke Sheet `Log` (login, generate, approve, upload, CRUD).
+- Setiap generate SK membuat salinan Docs sementara, mengekspor PDF, lalu memindahkan salinan Docs ke trash. PDF tetap tersimpan.
+- Warna utama: `#f08a4b` (oranye lembut), latar `#fbf7f3`, teks `#4b2f21`. Ubah token di `Styles.html`.

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .portal-table {
+      min-width: 640px;
+    }
+    .sk-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .sk-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .sk-item:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+    .sk-icon {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      flex: none;
+      border-radius: 10px;
+      background: var(--primary-softer);
+      color: var(--primary-strong);
+    }
+    .sk-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+    .sk-main {
+      min-width: 0;
+      flex: 1;
+    }
+    .sk-main strong {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+    .sk-main span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .portal-empty {
+      padding: 30px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.81rem;
+    }
+    .portal-period-field {
+      min-width: 190px;
+    }
+  </style>
+</head>
+<body class="app" data-page="portal">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Portal guru</h2>
+          <p class="sub">Lihat penugasan mengajar, total jam, dan unduh SK final yang sudah ditandatangani.</p>
+        </div>
+        <div class="page-actions">
+          <div class="field portal-period-field" id="period-field" hidden>
+            <label for="portal-period">Periode</label>
+            <select id="portal-period" class="select"></select>
+          </div>
+        </div>
+      </div>
+
+      <div id="portal-alert" class="mb-18" hidden></div>
+
+      <div id="portal-loading" class="loading-block">
+        <span class="spinner" aria-hidden="true"></span> Memuat data penugasan...
+      </div>
+
+      <div id="portal-content" hidden>
+        <section class="portal-hero" aria-labelledby="portal-name">
+          <div>
+            <h2 id="portal-name">—</h2>
+            <p class="portal-sub" id="portal-meta">—</p>
+            <div class="link-row" style="margin-top:9px;" id="portal-status"></div>
+          </div>
+          <div class="portal-metrics">
+            <div class="portal-metric">
+              <strong id="metric-mengajar">—</strong>
+              <span>JP mengajar</span>
+            </div>
+            <div class="portal-metric">
+              <strong id="metric-tambahan">—</strong>
+              <span>JP tambahan</span>
+            </div>
+            <div class="portal-metric">
+              <strong id="metric-total">—</strong>
+              <span>Total JP</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="split-grid" style="margin-top:18px;">
+          <section class="panel" aria-labelledby="portal-assignment-title">
+            <div class="panel-head bordered">
+              <div>
+                <h3 class="panel-title" id="portal-assignment-title">Penugasan mengajar</h3>
+                <p class="panel-sub" id="portal-assignment-sub">—</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="portal-table-wrap">
+              <table class="data portal-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Mapel</th>
+                    <th scope="col">Kelas</th>
+                    <th scope="col" class="num">JP</th>
+                    <th scope="col">Tugas tambahan</th>
+                    <th scope="col">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody id="portal-assignment-body"></tbody>
+              </table>
+            </div>
+            <div id="portal-assignment-empty" class="empty" hidden></div>
+          </section>
+
+          <aside class="panel" aria-labelledby="portal-sk-title">
+            <div class="panel-head bordered">
+              <div>
+                <h3 class="panel-title" id="portal-sk-title">SK final</h3>
+                <p class="panel-sub">Hanya SK berstatus SIGNED yang dapat diunduh.</p>
+              </div>
+            </div>
+            <div class="panel-body" id="portal-sk-body"></div>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        requestId: 0
+      };
+
+      const STATUS = {
+        green: { label: 'Beban terpenuhi (≥ 24 JP)', chip: 'chip-success' },
+        amber: { label: 'Mendekati beban (18–23 JP)', chip: 'chip-warning' },
+        red: { label: 'Beban kurang (< 18 JP)', chip: 'chip-danger' }
+      };
+
+      const periodField = document.getElementById('period-field');
+      const periodSelect = document.getElementById('portal-period');
+      const loading = document.getElementById('portal-loading');
+      const content = document.getElementById('portal-content');
+      const alertBox = document.getElementById('portal-alert');
+      const assignmentBody = document.getElementById('portal-assignment-body');
+      const assignmentWrap = document.getElementById('portal-table-wrap');
+      const assignmentEmpty = document.getElementById('portal-assignment-empty');
+      const skBody = document.getElementById('portal-sk-body');
+
+      const FILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+      const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+
+      const JENIS_LABELS = {
+        SK_KBM: 'SK KBM',
+        SK_TUGAS_TAMBAHAN: 'SK Tugas Tambahan',
+        LAINNYA: 'Lainnya'
+      };
+
+      function showAlert(html) {
+        alertBox.hidden = false;
+        alertBox.innerHTML = html;
+      }
+
+      function hideAlert() {
+        alertBox.hidden = true;
+        alertBox.innerHTML = '';
+      }
+
+      function renderPeriods(data) {
+        const periods = (data.periods || []).slice();
+        const active = data.activePeriod;
+        if (active && !periods.some(function (period) {
+          return period.tahunAjaran === active.tahunAjaran && period.semester === active.semester;
+        })) {
+          periods.unshift(active);
+        }
+
+        if (!periods.length) {
+          periodField.hidden = true;
+          return;
+        }
+
+        periodField.hidden = false;
+        periodSelect.innerHTML = periods.map(function (period) {
+          const value = period.tahunAjaran + '|' + period.semester;
+          return '<option value="' + escapeHtml(value) + '">' + escapeHtml(period.tahunAjaran) +
+            ' · Semester ' + escapeHtml(period.semester) + '</option>';
+        }).join('');
+        periodSelect.value = active.tahunAjaran + '|' + active.semester;
+      }
+
+      function renderProfile(data) {
+        const profile = data.profile;
+        const totals = data.totals;
+        const status = STATUS[totals.status] || STATUS.red;
+
+        document.getElementById('portal-name').textContent = profile.nama;
+        document.getElementById('portal-meta').textContent = [
+          profile.guru_id ? 'ID ' + profile.guru_id : '',
+          profile.nip ? 'NIP ' + profile.nip : 'NIP belum diisi',
+          profile.email
+        ].filter(Boolean).join(' · ');
+
+        document.getElementById('portal-status').innerHTML =
+          '<span class="chip ' + status.chip + '"><span class="dot" aria-hidden="true"></span>' + escapeHtml(status.label) + '</span>' +
+          '<span class="chip chip-neutral">Maks. ' + formatNumber(profile.max_jam) + ' JP</span>';
+
+        document.getElementById('metric-mengajar').textContent = formatNumber(totals.jp_mengajar);
+        document.getElementById('metric-tambahan').textContent = formatNumber(totals.jp_tambahan);
+        document.getElementById('metric-total').textContent = formatNumber(totals.total_jp);
+      }
+
+      function renderAssignments(data) {
+        const rows = data.assignments || [];
+        document.getElementById('portal-assignment-sub').textContent =
+          rows.length + ' baris · ' + data.activePeriod.tahunAjaran + ' semester ' + data.activePeriod.semester;
+
+        if (!rows.length) {
+          assignmentWrap.hidden = true;
+          assignmentEmpty.hidden = false;
+          assignmentEmpty.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>' +
+            '<h3>Belum ada penugasan</h3><p>Tidak ada penugasan mengajar untuk periode ini. Hubungi Admin Kurikulum jika ini keliru.</p>';
+          return;
+        }
+
+        assignmentWrap.hidden = false;
+        assignmentEmpty.hidden = true;
+        assignmentBody.innerHTML = rows.map(function (row) {
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.mapel) + '</span></td>' +
+            '<td>' + escapeHtml(row.kelas) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.jp) + '</strong></td>' +
+            '<td>' + (row.tugas_tambahan ? escapeHtml(row.tugas_tambahan) : '<span class="cell-muted">—</span>') + '</td>' +
+            '<td class="cell-muted">' + (row.catatan ? escapeHtml(row.catatan) : '—') + '</td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function renderSk(data) {
+        const list = data.sk || [];
+        if (!list.length) {
+          skBody.innerHTML =
+            '<div class="portal-empty">Belum ada SK bertanda tangan untuk periode ini.<br>Hubungi Tata Usaha setelah dokumen ditandatangani.</div>';
+          return;
+        }
+
+        skBody.innerHTML = '<ul class="sk-list">' + list.map(function (item) {
+          return '<li class="sk-item">' +
+            '<span class="sk-icon" aria-hidden="true">' + FILE_ICON + '</span>' +
+            '<span class="sk-main"><strong title="' + escapeHtml(item.nomor_sk) + '">' + escapeHtml(item.nomor_sk) + '</strong>' +
+            '<span>' + escapeHtml(JENIS_LABELS[item.jenis] || item.jenis) + ' · ' + escapeHtml(formatDate(item.tanggal_sk)) + '</span></span>' +
+            '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(item.downloadUrl) + '" target="_blank" rel="noopener" aria-label="Unduh ' + escapeHtml(item.nomor_sk) + '">' +
+            DOWNLOAD_ICON + 'Unduh</a>' +
+            '</li>';
+        }).join('') + '</ul>';
+      }
+
+      function renderNotLinked(data) {
+        content.hidden = true;
+        loading.hidden = true;
+        periodField.hidden = true;
+        showAlert(
+          '<div class="alert alert-warning" role="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<div><strong>Akun belum tertaut ke data guru</strong><span>' + escapeHtml(data.message) + '</span></div></div>');
+      }
+
+      async function load(filter) {
+        const requestId = ++state.requestId;
+        loading.hidden = false;
+        content.hidden = true;
+        hideAlert();
+
+        try {
+          const data = await api('getPortalData', filter || {});
+          if (requestId !== state.requestId) return;
+
+          state.data = data;
+          loading.hidden = true;
+
+          if (!data.linked) {
+            renderNotLinked(data);
+            return;
+          }
+
+          content.hidden = false;
+          renderPeriods(data);
+          renderProfile(data);
+          renderAssignments(data);
+          renderSk(data);
+        } catch (error) {
+          if (requestId !== state.requestId) return;
+          loading.hidden = true;
+          showAlert('<div class="alert alert-danger" role="alert"><div><strong>Data gagal dimuat</strong><span>' +
+            escapeHtml(cleanError(error)) + '</span><div class="retry-row"><button type="button" class="btn btn-secondary btn-sm" id="retry-portal">Coba lagi</button></div></div></div>');
+          const retry = document.getElementById('retry-portal');
+          if (retry) retry.addEventListener('click', function () { load(); });
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      periodSelect.addEventListener('change', function () {
+        const value = periodSelect.value;
+        if (!value) return;
+        const parts = value.split('|');
+        load({ tahunAjaran: parts[0], semester: parts[1] });
+      });
+
+      load();
+    })();
+  </script>
+</body>
+</html>

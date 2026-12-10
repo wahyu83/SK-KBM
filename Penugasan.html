@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .penugasan-table {
+      min-width: 900px;
+    }
+    .cell-note {
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body class="app" data-page="penugasan">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Data penugasan</h2>
+          <p class="sub">Satu baris mewakili satu guru, mata pelajaran, dan kelas. Guru boleh muncul di banyak baris sesuai jumlah kelas yang diampu.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" id="btn-add-penugasan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Tambah penugasan
+          </button>
+        </div>
+      </div>
+
+      <div id="no-guru-alert" class="mb-18" hidden></div>
+
+      <section class="panel" aria-labelledby="penugasan-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="penugasan-title">Daftar penugasan</h3>
+            <p class="panel-sub" id="penugasan-sub">Memuat data...</p>
+          </div>
+          <div class="filters">
+            <div class="field">
+              <label for="pen-ta">Tahun ajaran</label>
+              <select id="pen-ta" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="pen-semester">Semester</label>
+              <select id="pen-semester" class="select">
+                <option value="1">1 · Ganjil</option>
+                <option value="2">2 · Genap</option>
+              </select>
+            </div>
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="pen-search" class="input" type="search" placeholder="Cari guru, mapel, kelas" aria-label="Cari penugasan">
+            </div>
+          </div>
+        </div>
+
+        <div id="pen-summary" class="summary-strip" style="margin:12px 20px 0;display:none;"></div>
+
+        <div class="table-wrap" id="pen-table-wrap" style="margin-top:12px;">
+          <table class="data penugasan-table">
+            <thead>
+              <tr>
+                <th scope="col">Guru</th>
+                <th scope="col">Mapel</th>
+                <th scope="col">Kelas</th>
+                <th scope="col" class="num">JP</th>
+                <th scope="col">Tugas tambahan</th>
+                <th scope="col">Catatan</th>
+                <th scope="col" class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="pen-body"></tbody>
+          </table>
+        </div>
+        <div id="pen-empty" class="empty" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <dialog class="modal" id="pen-modal" aria-labelledby="pen-modal-title">
+    <form id="pen-form" novalidate>
+      <div class="modal-head">
+        <h2 class="modal-title" id="pen-modal-title">Tambah penugasan</h2>
+        <p class="modal-sub">Satu baris untuk satu kombinasi guru, mapel, dan kelas.</p>
+      </div>
+      <div class="modal-body">
+        <div id="pen-form-error" class="form-error" role="alert"></div>
+        <div class="form-grid" style="margin-top:12px;">
+          <div class="field col-span-2">
+            <label for="pen-guru">Guru</label>
+            <select id="pen-guru" name="guru_id" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="pen-mapel">Mata pelajaran</label>
+            <input id="pen-mapel" name="mapel" class="input" placeholder="Contoh: Matematika" maxlength="80" required>
+          </div>
+          <div class="field">
+            <label for="pen-kelas">Kelas</label>
+            <input id="pen-kelas" name="kelas" class="input" placeholder="Contoh: X RPL 1" maxlength="60" required>
+          </div>
+          <div class="field">
+            <label for="pen-jp">Jumlah JP per minggu</label>
+            <input id="pen-jp" name="jp" class="input" type="number" min="1" max="40" step="1" value="2" required>
+          </div>
+          <div class="field">
+            <label for="pen-ta-field">Tahun ajaran</label>
+            <input id="pen-ta-field" name="tahun_ajaran" class="input" placeholder="2026/2027" maxlength="9" required>
+          </div>
+          <div class="field">
+            <label for="pen-semester-field">Semester</label>
+            <select id="pen-semester-field" name="semester" class="select">
+              <option value="1">1 · Ganjil</option>
+              <option value="2">2 · Genap</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pen-tugas">Tugas tambahan</label>
+            <input id="pen-tugas" name="tugas_tambahan" class="input" placeholder="Contoh: Wali Kelas X RPL 1 (2 JP)" maxlength="120">
+            <span class="hint">Isi angka + JP bila ingin dihitung pada beban kerja.</span>
+          </div>
+          <div class="field col-span-2">
+            <label for="pen-catatan">Catatan</label>
+            <textarea id="pen-catatan" name="catatan" class="textarea" placeholder="Opsional" maxlength="300"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button type="submit" class="btn btn-primary" id="pen-save">Simpan penugasan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        rows: [],
+        options: { guru: [], tahunAjaran: [], defaultTahunAjaran: '' },
+        filter: { tahunAjaran: '', semester: '1' },
+        query: '',
+        editing: null,
+        saving: false
+      };
+
+      const tbody = document.getElementById('pen-body');
+      const tableWrap = document.getElementById('pen-table-wrap');
+      const emptyBox = document.getElementById('pen-empty');
+      const summary = document.getElementById('pen-summary');
+      const form = document.getElementById('pen-form');
+      const formError = document.getElementById('pen-form-error');
+      const saveButton = document.getElementById('pen-save');
+      const modalTitle = document.getElementById('pen-modal-title');
+      const taSelect = document.getElementById('pen-ta');
+      const semSelect = document.getElementById('pen-semester');
+      const guruSelect = document.getElementById('pen-guru');
+      const mapelInput = document.getElementById('pen-mapel');
+      const kelasInput = document.getElementById('pen-kelas');
+      const jpInput = document.getElementById('pen-jp');
+      const taField = document.getElementById('pen-ta-field');
+      const semField = document.getElementById('pen-semester-field');
+      const tugasInput = document.getElementById('pen-tugas');
+      const catatanInput = document.getElementById('pen-catatan');
+      const addButton = document.getElementById('btn-add-penugasan');
+
+      const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+      const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
+      function showFormError(message) {
+        formError.textContent = message;
+        formError.classList.add('is-visible');
+      }
+
+      function clearFormError() {
+        formError.textContent = '';
+        formError.classList.remove('is-visible');
+      }
+
+      function skeletonRows() {
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+        summary.style.display = 'none';
+        let html = '';
+        for (let i = 0; i < 5; i++) {
+          html += '<tr><td><div class="skeleton skeleton-line" style="width:150px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:100px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:76px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:26px;margin-left:auto;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:130px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:110px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:56px;margin-left:auto;"></div></td></tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      function renderNoGuruAlert() {
+        const box = document.getElementById('no-guru-alert');
+        if (state.options.guru.length) {
+          box.hidden = true;
+          box.innerHTML = '';
+          addButton.disabled = false;
+          return;
+        }
+        box.hidden = false;
+        addButton.disabled = true;
+        addButton.title = 'Tambahkan guru aktif terlebih dahulu.';
+        box.innerHTML =
+          '<div class="alert alert-warning" role="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<div><strong>Belum ada guru aktif</strong><span>Tambahkan guru aktif di halaman Data Guru sebelum membuat penugasan.</span>' +
+          '<div class="retry-row"><a class="btn btn-secondary btn-sm" href="' + escapeHtml(appPath('guru')) + '">Buka Data Guru</a></div></div></div>';
+      }
+
+      function renderFilters() {
+        const options = state.options;
+        taSelect.innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        taSelect.value = state.filter.tahunAjaran || options.defaultTahunAjaran;
+        semSelect.value = state.filter.semester;
+
+        guruSelect.innerHTML = '<option value="">Pilih guru</option>' + options.guru.map(function (guru) {
+          return '<option value="' + escapeHtml(guru.guru_id) + '">' + escapeHtml(guru.nama) + ' (' + escapeHtml(guru.guru_id) + ')</option>';
+        }).join('');
+      }
+
+      function filteredRows() {
+        const query = state.query.toLowerCase();
+        if (!query) return state.rows;
+        return state.rows.filter(function (row) {
+          return [row.nama_guru, row.guru_id, row.mapel, row.kelas, row.tugas_tambahan, row.catatan]
+            .join(' ').toLowerCase().indexOf(query) !== -1;
+        });
+      }
+
+      function render() {
+        const rows = filteredRows();
+        const totalJp = rows.reduce(function (sum, row) { return sum + row.jp; }, 0);
+
+        document.getElementById('penugasan-sub').textContent =
+          state.filter.tahunAjaran + ' · semester ' + state.filter.semester;
+
+        if (state.rows.length) {
+          summary.style.display = '';
+          summary.innerHTML =
+            '<span><strong>' + rows.length + '</strong> baris ditampilkan' +
+            (state.query ? ' dari ' + state.rows.length + ' baris' : '') + '</span>' +
+            '<span><strong>' + formatNumber(totalJp) + ' JP</strong> per minggu</span>' +
+            '<span>Total periode: <strong>' + formatNumber(state.rows.reduce(function (sum, row) { return sum + row.jp; }, 0)) + ' JP</strong></span>';
+        } else {
+          summary.style.display = 'none';
+        }
+
+        if (!state.rows.length) {
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>' +
+            '<h3>Belum ada penugasan</h3>' +
+            '<p>Tambahkan baris penugasan untuk periode ' + escapeHtml(state.filter.tahunAjaran) + ' semester ' + escapeHtml(state.filter.semester) + '.</p>' +
+            (state.options.guru.length
+              ? '<button type="button" class="btn btn-primary" data-add-penugasan>Tambah penugasan</button>'
+              : '<a class="btn btn-secondary" href="' + escapeHtml(appPath('guru')) + '">Tambah guru terlebih dahulu</a>');
+          const addEmpty = emptyBox.querySelector('[data-add-penugasan]');
+          if (addEmpty) addEmpty.addEventListener('click', openCreate);
+          return;
+        }
+
+        if (!rows.length) {
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
+            '<h3>Tidak ada penugasan yang cocok</h3><p>Coba kata kunci lain.</p>';
+          return;
+        }
+
+        tableWrap.hidden = false;
+        emptyBox.hidden = true;
+        tbody.innerHTML = rows.map(function (row) {
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nama_guru) + '</span><span class="row-sub">' + escapeHtml(row.guru_id) + '</span></td>' +
+            '<td>' + escapeHtml(row.mapel) + '</td>' +
+            '<td>' + escapeHtml(row.kelas) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.jp) + '</strong></td>' +
+            '<td>' + (row.tugas_tambahan ? escapeHtml(row.tugas_tambahan) : '<span class="cell-muted">—</span>') + '</td>' +
+            '<td class="cell-note" title="' + escapeHtml(row.catatan) + '">' + (row.catatan ? escapeHtml(row.catatan) : '<span class="cell-muted">—</span>') + '</td>' +
+            '<td><div class="table-actions">' +
+            '<button type="button" class="icon-btn" data-action="edit" data-id="' + escapeHtml(row.id) + '" aria-label="Ubah penugasan ' + escapeHtml(row.nama_guru) + '" title="Ubah">' + EDIT_ICON + '</button>' +
+            '<button type="button" class="icon-btn" data-action="delete" data-id="' + escapeHtml(row.id) + '" aria-label="Hapus penugasan ' + escapeHtml(row.nama_guru) + '" title="Hapus">' + TRASH_ICON + '</button>' +
+            '</div></td></tr>';
+        }).join('');
+      }
+
+      function resetForm() {
+        form.reset();
+        clearFormError();
+        [guruSelect, mapelInput, kelasInput, jpInput, taField].forEach(function (input) {
+          input.classList.remove('is-invalid');
+        });
+        taField.value = state.filter.tahunAjaran || state.options.defaultTahunAjaran;
+        semField.value = state.filter.semester;
+        jpInput.value = '2';
+      }
+
+      function openCreate() {
+        if (!state.options.guru.length) {
+          toast('Tambahkan guru aktif terlebih dahulu.', 'warning');
+          return;
+        }
+        state.editing = null;
+        resetForm();
+        modalTitle.textContent = 'Tambah penugasan';
+        saveButton.textContent = 'Simpan penugasan';
+        openModal('pen-modal');
+        window.setTimeout(function () { guruSelect.focus(); }, 60);
+      }
+
+      function openEdit(id) {
+        const row = state.rows.find(function (item) { return item.id === id; });
+        if (!row) return;
+
+        state.editing = row;
+        resetForm();
+        modalTitle.textContent = 'Ubah penugasan';
+        saveButton.textContent = 'Simpan perubahan';
+        guruSelect.value = row.guru_id;
+        mapelInput.value = row.mapel;
+        kelasInput.value = row.kelas;
+        jpInput.value = row.jp;
+        taField.value = row.tahun_ajaran;
+        semField.value = row.semester;
+        tugasInput.value = row.tugas_tambahan;
+        catatanInput.value = row.catatan;
+        openModal('pen-modal');
+        window.setTimeout(function () { guruSelect.focus(); }, 60);
+      }
+
+      async function load() {
+        skeletonRows();
+        try {
+          const data = await api('getPenugasanPageData', {
+            tahunAjaran: state.filter.tahunAjaran,
+            semester: state.filter.semester
+          });
+          state.rows = data.rows || [];
+          state.options = data.options;
+          state.filter = data.filter;
+          renderNoGuruAlert();
+          renderFilters();
+          render();
+        } catch (error) {
+          tableWrap.hidden = true;
+          emptyBox.hidden = false;
+          emptyBox.innerHTML = '<h3>Data gagal dimuat</h3><p>' + escapeHtml(cleanError(error)) + '</p>' +
+            '<button type="button" class="btn btn-secondary" id="retry-pen">Coba lagi</button>';
+          const retry = document.getElementById('retry-pen');
+          if (retry) retry.addEventListener('click', load);
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      function validate() {
+        let valid = true;
+        const checks = [
+          { input: guruSelect, ok: !!guruSelect.value },
+          { input: mapelInput, ok: !!mapelInput.value.trim() },
+          { input: kelasInput, ok: !!kelasInput.value.trim() },
+          { input: jpInput, ok: (function () {
+            const jp = Number(jpInput.value);
+            return isFinite(jp) && jp >= 1 && jp <= 40 && Math.floor(jp) === jp;
+          })() },
+          { input: taField, ok: /^\d{4}\/\d{4}$/.test(taField.value.trim()) }
+        ];
+
+        checks.forEach(function (check) {
+          check.input.classList.toggle('is-invalid', !check.ok);
+          if (!check.ok) valid = false;
+        });
+
+        if (!valid) {
+          showFormError('Lengkapi guru, mapel, kelas, JP (1–40), dan tahun ajaran dengan format 2026/2027.');
+        }
+        return valid;
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (state.saving) return;
+        clearFormError();
+        if (!validate()) return;
+
+        const payload = {
+          mode: state.editing ? 'edit' : 'create',
+          id: state.editing ? state.editing.id : '',
+          guru_id: guruSelect.value,
+          mapel: mapelInput.value.trim(),
+          kelas: kelasInput.value.trim(),
+          jp: Number(jpInput.value),
+          tahun_ajaran: taField.value.trim(),
+          semester: semField.value,
+          tugas_tambahan: tugasInput.value.trim(),
+          catatan: catatanInput.value.trim()
+        };
+
+        state.saving = true;
+        setBusy(saveButton, true, 'Menyimpan...');
+
+        try {
+          const result = await api('savePenugasan', payload);
+          closeModal('pen-modal');
+          toast(result.message || 'Penugasan disimpan.');
+          state.filter.tahunAjaran = payload.tahun_ajaran;
+          state.filter.semester = payload.semester;
+          await load();
+        } catch (error) {
+          showFormError(cleanError(error));
+        } finally {
+          state.saving = false;
+          setBusy(saveButton, false);
+        }
+      });
+
+      tbody.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-action]');
+        if (!button) return;
+        const id = button.getAttribute('data-id');
+
+        if (button.getAttribute('data-action') === 'edit') {
+          openEdit(id);
+          return;
+        }
+
+        if (button.getAttribute('data-action') === 'delete') {
+          const row = state.rows.find(function (item) { return item.id === id; });
+          if (!row) return;
+          confirmDialog({
+            title: 'Hapus baris penugasan?',
+            message: row.nama_guru + ' · ' + row.mapel + ' · ' + row.kelas + ' (' + row.jp + ' JP) akan dihapus permanen.',
+            confirmLabel: 'Hapus penugasan',
+            tone: 'danger'
+          }).then(async function (confirmed) {
+            if (!confirmed) return;
+            try {
+              const result = await api('deletePenugasan', id);
+              toast(result.message || 'Penugasan dihapus.');
+              await load();
+            } catch (error) {
+              toast(cleanError(error), 'danger');
+            }
+          });
+        }
+      });
+
+      addButton.addEventListener('click', openCreate);
+      document.querySelectorAll('[data-close-modal]').forEach(function (button) {
+        button.addEventListener('click', function () { closeModal('pen-modal'); });
+      });
+
+      taSelect.addEventListener('change', function () {
+        state.filter.tahunAjaran = taSelect.value;
+        load();
+      });
+      semSelect.addEventListener('change', function () {
+        state.filter.semester = semSelect.value;
+        load();
+      });
+      document.getElementById('pen-search').addEventListener('input', debounce(function (event) {
+        state.query = event.target.value.trim();
+        render();
+      }, 160));
+
+      load();
+    })();
+  </script>
+</body>
+</html>

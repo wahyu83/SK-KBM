@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .setup-list {
+      margin-top: 2px;
+    }
+    .stat-value .unit {
+      font-size: 0.92rem;
+      font-weight: 650;
+      letter-spacing: 0;
+      color: var(--muted);
+    }
+    .activity-empty {
+      padding: 22px 0 4px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .retry-row {
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body class="app" data-page="dashboard">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Dashboard beban kerja</h2>
+          <p class="sub">Pantau jam mengajar per guru untuk periode yang sedang berjalan, lalu lanjutkan ke penugasan atau cetak SK.</p>
+        </div>
+        <div class="page-actions">
+          <? if (session.role === 'ADMIN_KURIKULUM') { ?>
+            <a class="btn btn-primary" href="<?= pageUrl('cetak') ?>">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+              Cetak SK
+            </a>
+          <? } ?>
+          <div class="filters" aria-label="Filter periode">
+            <div class="field">
+              <label for="filter-ta">Tahun ajaran</label>
+              <select id="filter-ta" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="filter-semester">Semester</label>
+              <select id="filter-semester" class="select">
+                <option value="1">1 · Ganjil</option>
+                <option value="2">2 · Genap</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="setup-alert" class="mb-18" hidden></div>
+
+      <section class="stats" aria-label="Ringkasan periode">
+        <article class="stat">
+          <div class="stat-label">Guru aktif</div>
+          <div class="stat-value" id="stat-guru">—</div>
+          <div class="stat-note" id="stat-guru-note">Memuat data...</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">JP mengajar</div>
+          <div class="stat-value" id="stat-jp">—</div>
+          <div class="stat-note" id="stat-jp-note">JP per minggu</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Baris penugasan</div>
+          <div class="stat-value" id="stat-rows">—</div>
+          <div class="stat-note" id="stat-rows-note">Data periode ini</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">SK signed</div>
+          <div class="stat-value" id="stat-signed">—</div>
+          <div class="stat-note" id="stat-signed-note">Arsip periode ini</div>
+        </article>
+      </section>
+
+      <div class="dashboard-grid">
+        <section class="panel" aria-labelledby="workload-title">
+          <div class="panel-head bordered">
+            <div>
+              <h3 class="panel-title" id="workload-title">Beban kerja guru</h3>
+              <p class="panel-sub" id="workload-sub">Menghitung jam mengajar per guru.</p>
+            </div>
+            <div class="search-field" style="max-width:260px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="workload-search" class="input" type="search" placeholder="Cari guru atau NIP" aria-label="Cari guru pada tabel beban kerja">
+            </div>
+          </div>
+          <div class="table-wrap" id="workload-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col">Guru</th>
+                  <th scope="col" class="num">JP mengajar</th>
+                  <th scope="col" class="num">JP tambahan</th>
+                  <th scope="col" class="num">Total</th>
+                  <th scope="col">Beban</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="workload-body"></tbody>
+            </table>
+          </div>
+          <div id="workload-empty" class="empty" hidden></div>
+          <div class="panel-body legend">
+            <span class="legend-item is-green"><span class="legend-dot" aria-hidden="true"></span> Terpenuhi: ≥ 24 JP</span>
+            <span class="legend-item is-amber"><span class="legend-dot" aria-hidden="true"></span> Mendekati: 18–23 JP</span>
+            <span class="legend-item is-red"><span class="legend-dot" aria-hidden="true"></span> Kurang: &lt; 18 JP</span>
+            <span style="flex-basis:100%;font-size:0.7rem;color:var(--faint);">Tugas tambahan ikut dihitung bila ditulis dengan angka dan satuan JP.</span>
+          </div>
+        </section>
+
+        <aside class="panel" aria-labelledby="activity-title">
+          <div class="panel-head bordered">
+            <div>
+              <h3 class="panel-title" id="activity-title">Aktivitas terakhir</h3>
+              <p class="panel-sub">Jejak audit perubahan data.</p>
+            </div>
+          </div>
+          <div class="panel-body" id="activity-body"></div>
+        </aside>
+      </div>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        query: '',
+        requestId: 0,
+        ta: '',
+        sem: '1'
+      };
+
+      const STATUS = {
+        green: { label: 'Terpenuhi', chip: 'chip-success' },
+        amber: { label: 'Mendekati', chip: 'chip-warning' },
+        red: { label: 'Kurang', chip: 'chip-danger' }
+      };
+
+      const ACTION_LABELS = {
+        LOGIN: 'Masuk aplikasi',
+        LOGOUT: 'Keluar aplikasi',
+        LOGIN_GAGAL: 'Percobaan masuk gagal',
+        UBAH_PASSWORD: 'Ubah password',
+        GENERATE_SK: 'Cetak SK',
+        APPROVE_SK: 'Approve SK',
+        KEMBALIKAN_DRAFT: 'Kembalikan ke draft',
+        UPLOAD_SIGNED: 'Upload SK bertanda tangan',
+        TAMBAH_GURU: 'Tambah guru',
+        UBAH_GURU: 'Ubah data guru',
+        HAPUS_GURU: 'Hapus guru',
+        TAMBAH_PENUGASAN: 'Tambah penugasan',
+        UBAH_PENUGASAN: 'Ubah penugasan',
+        HAPUS_PENUGASAN: 'Hapus penugasan'
+      };
+
+      const taSelect = document.getElementById('filter-ta');
+      const semSelect = document.getElementById('filter-semester');
+      const workloadBody = document.getElementById('workload-body');
+      const workloadEmpty = document.getElementById('workload-empty');
+      const workloadWrap = document.getElementById('workload-wrap');
+
+      function skeletonStats() {
+        ['stat-guru', 'stat-jp', 'stat-rows', 'stat-signed'].forEach(function (id) {
+          document.getElementById(id).innerHTML = '<span class="skeleton skeleton-line" style="display:inline-block;width:58px;"></span>';
+        });
+      }
+
+      function skeletonWorkload() {
+        workloadWrap.hidden = false;
+        workloadEmpty.hidden = true;
+        let html = '';
+        for (let i = 0; i < 4; i++) {
+          html += '<tr><td><div class="skeleton skeleton-line" style="width:140px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:34px;margin-left:auto;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:30px;margin-left:auto;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:38px;margin-left:auto;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:110px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:74px;"></div></td></tr>';
+        }
+        workloadBody.innerHTML = html;
+      }
+
+      function skeletonActivity() {
+        document.getElementById('activity-body').innerHTML =
+          '<div class="skeleton skeleton-line medium" style="margin:10px 0;"></div>' +
+          '<div class="skeleton skeleton-line" style="margin:10px 0;"></div>' +
+          '<div class="skeleton skeleton-line short" style="margin:10px 0;"></div>';
+      }
+
+      function renderFilters(options) {
+        const currentTa = state.ta || options.defaultTahunAjaran;
+        taSelect.innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        if (options.tahunAjaran.indexOf(currentTa) !== -1) taSelect.value = currentTa;
+        else if (options.tahunAjaran.length) taSelect.value = options.tahunAjaran[0];
+        semSelect.value = state.sem;
+      }
+
+      function renderSetup(setup) {
+        const box = document.getElementById('setup-alert');
+        if (setup && setup.ready) {
+          box.hidden = true;
+          box.innerHTML = '';
+          return;
+        }
+
+        box.hidden = false;
+        box.innerHTML =
+          '<div class="alert alert-warning" role="status">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+          '<div><strong>Konfigurasi belum lengkap</strong>' +
+          '<span>Lengkapi item berikut agar cetak SK dan arsip berjalan:</span>' +
+          '<ul class="setup-list">' + setup.issues.map(function (issue) { return '<li>' + escapeHtml(issue) + '</li>'; }).join('') + '</ul>' +
+          '<span style="display:block;margin-top:6px;">Perbarui Sheet <strong>Pengaturan</strong> di spreadsheet SK_KBM_Database.</span></div>' +
+          '</div>';
+      }
+
+      function renderStats(summary, period) {
+        document.getElementById('stat-guru').textContent = formatNumber(summary.guruAktif);
+        document.getElementById('stat-guru-note').textContent = summary.guruMengajar + ' guru mengajar periode ini';
+
+        document.getElementById('stat-jp').innerHTML = formatNumber(summary.totalJp) + ' <span class="unit">JP</span>';
+        document.getElementById('stat-jp-note').textContent = summary.totalTambahan > 0
+          ? '+ ' + formatNumber(summary.totalTambahan) + ' JP tugas tambahan'
+          : 'Total JP mengajar per minggu';
+
+        document.getElementById('stat-rows').textContent = formatNumber(summary.barisPenugasan);
+        document.getElementById('stat-rows-note').textContent = 'Rata-rata ' + summary.rataJp + ' JP per guru';
+
+        document.getElementById('stat-signed').textContent = formatNumber(summary.sk.signed);
+        document.getElementById('stat-signed-note').textContent =
+          summary.sk.draft + ' draft · ' + summary.sk.approved + ' approved';
+      }
+
+      function renderWorkload() {
+        if (!state.data) return;
+        const list = state.data.beban || [];
+        const query = state.query.toLowerCase();
+        const filtered = query ? list.filter(function (row) {
+          return (row.nama + ' ' + row.nip + ' ' + row.guru_id).toLowerCase().indexOf(query) !== -1;
+        }) : list;
+
+        document.getElementById('workload-sub').textContent =
+          list.length + ' guru dengan penugasan · ' + state.data.period.tahunAjaran + ' semester ' + state.data.period.semester;
+
+        if (!list.length) {
+          workloadWrap.hidden = true;
+          workloadEmpty.hidden = false;
+          workloadEmpty.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>' +
+            '<h3>Belum ada penugasan</h3>' +
+            '<p>Tambahkan baris penugasan untuk periode ' + escapeHtml(state.data.period.tahunAjaran) + ' semester ' + escapeHtml(state.data.period.semester) + ', lalu beban kerja akan muncul di sini.</p>' +
+            '<a class="btn btn-primary" href="' + escapeHtml(appPath('penugasan')) + '">Tambah penugasan</a>';
+          return;
+        }
+
+        workloadWrap.hidden = false;
+        if (!filtered.length) {
+          workloadWrap.hidden = true;
+          workloadEmpty.hidden = false;
+          workloadEmpty.innerHTML =
+            '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
+            '<h3>Tidak ada guru yang cocok</h3>' +
+            '<p>Coba kata kunci lain atau ubah filter periode.</p>';
+          return;
+        }
+
+        workloadWrap.hidden = false;
+        workloadEmpty.hidden = true;
+
+        workloadBody.innerHTML = filtered.map(function (row) {
+          const meta = STATUS[row.status] || STATUS.red;
+          const percent = Math.min(100, Math.round((row.total_jp / 24) * 100));
+          const barStatus = row.status === 'green' ? 'is-green' : (row.status === 'amber' ? 'is-amber' : 'is-red');
+          const sub = [row.guru_id, row.nip ? 'NIP ' + row.nip : 'NIP belum diisi'].filter(Boolean).join(' · ');
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nama) + '</span><span class="row-sub">' + escapeHtml(sub) + '</span></td>' +
+            '<td class="num">' + formatNumber(row.jp_mengajar) + '</td>' +
+            '<td class="num">' + formatNumber(row.jp_tambahan) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.total_jp) + '</strong></td>' +
+            '<td><div class="workload-cell"><div class="progress ' + barStatus + '" role="img" aria-label="' + percent + ' persen dari 24 JP"><span style="width:' + percent + '%"></span></div><span>' + percent + '%</span></div></td>' +
+            '<td><span class="chip ' + meta.chip + '"><span class="dot" aria-hidden="true"></span>' + meta.label + '</span></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function renderActivity(items) {
+        const body = document.getElementById('activity-body');
+        const list = items || [];
+        if (!list.length) {
+          body.innerHTML = '<div class="activity-empty">Belum ada aktivitas yang tercatat.</div>';
+          return;
+        }
+
+        body.innerHTML = '<ul class="activity-list">' + list.map(function (item) {
+          const label = ACTION_LABELS[item.aksi] || item.aksi || 'Aktivitas';
+          const initial = (item.email || '?').charAt(0).toUpperCase();
+          const time = item.waktu ? formatDateTime(item.waktu) : '';
+          return '<li class="activity-item">' +
+            '<span class="activity-icon" aria-hidden="true">' + escapeHtml(initial) + '</span>' +
+            '<span class="activity-main"><strong>' + escapeHtml(label) + '</strong>' +
+            '<span title="' + escapeHtml(item.detail) + '">' + escapeHtml(item.detail || item.email) + '</span></span>' +
+            '<span class="activity-time">' + escapeHtml(time) + '</span>' +
+            '</li>';
+        }).join('') + '</ul>';
+      }
+
+      function renderError(message) {
+        const box = document.getElementById('setup-alert');
+        box.hidden = false;
+        box.innerHTML =
+          '<div class="alert alert-danger" role="alert">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+          '<div><strong>Data gagal dimuat</strong><span>' + escapeHtml(message) + '</span>' +
+          '<div class="retry-row"><button type="button" class="btn btn-secondary btn-sm" id="retry-load">Coba lagi</button></div></div></div>';
+        const retry = document.getElementById('retry-load');
+        if (retry) retry.addEventListener('click', load);
+      }
+
+      async function load() {
+        const requestId = ++state.requestId;
+        state.ta = taSelect.value || state.ta;
+        state.sem = semSelect.value || state.sem;
+
+        skeletonStats();
+        skeletonWorkload();
+        skeletonActivity();
+
+        try {
+          const data = await api('getDashboardData', {
+            tahunAjaran: state.ta,
+            semester: state.sem
+          });
+
+          if (requestId !== state.requestId) return;
+
+          state.data = data;
+          state.ta = data.period.tahunAjaran;
+          state.sem = data.period.semester;
+          renderFilters(data.options);
+          renderSetup(data.setup);
+          renderStats(data.summary);
+          renderWorkload();
+          renderActivity(data.activity);
+        } catch (error) {
+          if (requestId !== state.requestId) return;
+          renderError(cleanError(error));
+          workloadWrap.hidden = true;
+          workloadEmpty.hidden = false;
+          workloadEmpty.innerHTML = '<h3>Data tidak tersedia</h3><p>Periksa koneksi lalu coba lagi.</p>';
+          document.getElementById('activity-body').innerHTML = '<div class="activity-empty">Data aktivitas tidak tersedia.</div>';
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      taSelect.addEventListener('change', function () {
+        state.ta = taSelect.value;
+        load();
+      });
+
+      semSelect.addEventListener('change', function () {
+        state.sem = semSelect.value;
+        load();
+      });
+
+      document.getElementById('workload-search').addEventListener('input', debounce(function (event) {
+        state.query = event.target.value.trim();
+        renderWorkload();
+      }, 180));
+
+      load();
+    })();
+  </script>
+</body>
+</html>
