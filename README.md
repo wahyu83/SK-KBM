@@ -12,7 +12,7 @@ Code.gs             Router halaman, helper spreadsheet, util
 Auth.gs             Login, logout, session, ubah password, requireRole
 Setup.gs            Inisialisasi sheet, pengaturan awal, admin pertama
 Master.gs           CRUD Guru
-Penugasan.gs        CRUD Penugasan, beban kerja, dashboard, portal guru
+PenugasanService.gs CRUD Penugasan, beban kerja, dashboard, portal guru
 SkGenerator.gs      Generate SK: copy Docs, placeholder, ekspor PDF
 DsoArsip.gs         Pencarian arsip, approval, upload PDF signed
 Log.gs              Audit trail
@@ -29,6 +29,8 @@ ArsipDSO.html       Arsip dan pencarian
 PortalGuru.html     Portal guru
 Denied.html         Halaman akses ditolak
 ```
+
+> **Catatan Apps Script:** nama dasar file harus unik dalam satu project. Karena ada halaman `Penugasan.html`, modul backend-nya dinamai `PenugasanService.gs`. Jangan membuat `Penugasan.gs` bersamaan dengan `Penugasan.html`, karena editor akan menolak file kedua sebagai duplikat.
 
 ## 1. Menyiapkan spreadsheet
 

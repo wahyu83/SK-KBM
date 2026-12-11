@@ -297,7 +297,7 @@ Apps Script Project (terikat ke spreadsheet SK_KBM_Database)
 ├── Code.gs                  # doGet/doPost, routing halaman
 ├── Auth.gs                  # login, logout, ubah password, requireRole
 ├── Master.gs                # CRUD Guru
-├── Penugasan.gs             # CRUD Penugasan, filter, hitung beban kerja
+├── PenugasanService.gs      # CRUD Penugasan, filter, hitung beban kerja
 ├── SkGenerator.gs           # generate SK: copy Docs, replace placeholder, export PDF
 ├── DsoArsip.gs              # upload PDF bertanda tangan, pencarian, unduh
 ├── Log.gs                   # tulis log aktivitas
@@ -310,6 +310,8 @@ Apps Script Project (terikat ke spreadsheet SK_KBM_Database)
 ├── ArsipDSO.html            # daftar & pencarian arsip
 └── PortalGuru.html          # halaman guru
 ```
+
+> **Catatan:** Apps Script tidak mengizinkan dua file dengan nama dasar sama dalam satu project. Karena ada `Penugasan.html`, modul backend-nya dinamai `PenugasanService.gs` agar tidak bentrok.
 
 ### 9.1 Contoh `Auth.gs` — ubah password tanpa menyentuh kode
 
