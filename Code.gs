@@ -14,6 +14,7 @@ var ALL_ROLES = ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA', 'GURU'];
 
 var PAGE_CONFIG = {
   dashboard: { file: 'Dashboard', title: 'Dashboard', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
+  rekap: { file: 'Rekap', title: 'Rekap KBM', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   guru: { file: 'Guru', title: 'Data Guru', roles: ['ADMIN_KURIKULUM'] },
   penugasan: { file: 'Penugasan', title: 'Data Penugasan', roles: ['ADMIN_KURIKULUM'] },
   cetak: { file: 'CetakSK', title: 'Cetak SK', roles: ['ADMIN_KURIKULUM'] },
@@ -25,6 +26,7 @@ var PAGE_CONFIG = {
 
 var NAV_ITEMS = [
   { page: 'dashboard', label: 'Dashboard', icon: 'dashboard', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
+  { page: 'rekap', label: 'Rekap', icon: 'chart', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   { page: 'guru', label: 'Data Guru', icon: 'users', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'penugasan', label: 'Penugasan', icon: 'list', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'cetak', label: 'Cetak SK', icon: 'printer', group: 'main', roles: ['ADMIN_KURIKULUM'] },
@@ -228,6 +230,7 @@ function initialsOf(name) {
 function navIcon(name) {
   var paths = {
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',

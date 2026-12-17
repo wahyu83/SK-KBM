@@ -13,6 +13,7 @@ Auth.gs             Login, logout, session, ubah password, requireRole
 Setup.gs            Inisialisasi sheet, pengaturan awal, admin pertama
 Master.gs           CRUD Guru
 PenugasanService.gs CRUD Penugasan, beban kerja, dashboard, portal guru
+RekapService.gs     Rekap kelas, guru, mapel, jumlah jam, export PDF rekap
 SkGenerator.gs      Generate SK: copy Docs, placeholder, ekspor PDF
 DsoArsip.gs         Pencarian arsip, approval, upload PDF signed
 Log.gs              Audit trail
@@ -20,6 +21,7 @@ Styles.html         Design system orange lembut
 Client.html         Helper JavaScript bersama (API, toast, dialog, menu)
 Index.html          Login
 Dashboard.html      Dashboard beban kerja
+Rekap.html          Rekap data KBM dan export PDF
 Guru.html           Master data guru
 Penugasan.html      Data penugasan
 CetakSK.html        Generator SK
@@ -104,8 +106,8 @@ Generator menambahkan baris data setelah baris yang sudah ada. Sisakan hanya bar
 
 | Role | Halaman |
 |---|---|
-| `ADMIN_KURIKULUM` | Dashboard, Guru, Penugasan, Cetak SK, Arsip, Upload, Ubah Password |
-| `KEPALA_SEKOLAH` | Dashboard, Arsip, Ubah Password |
+| `ADMIN_KURIKULUM` | Dashboard, Rekap, Guru, Penugasan, Cetak SK, Arsip, Upload, Ubah Password |
+| `KEPALA_SEKOLAH` | Dashboard, Rekap, Arsip, Ubah Password |
 | `TATA_USAHA` | Arsip, Upload SK, Ubah Password |
 | `GURU` | Portal Guru, Ubah Password |
 
@@ -116,10 +118,11 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 1. **Admin** menambah guru di halaman Data Guru.
 2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP).
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
-4. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF masuk folder output dan Sheet `ArsipDSO` dengan status `DRAFT`.
-5. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO.
-6. **TU** mencetak fisik, meminta tanda tangan, scan menjadi PDF, lalu mengunggahnya di halaman Upload SK. Status berubah menjadi `SIGNED`.
-7. **Guru** mengunduh SK final dari Portal Guru.
+4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
+5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF masuk folder output dan Sheet `ArsipDSO` dengan status `DRAFT`.
+6. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO.
+7. **TU** mencetak fisik, meminta tanda tangan, scan menjadi PDF, lalu mengunggahnya di halaman Upload SK. Status berubah menjadi `SIGNED`.
+8. **Guru** mengunduh SK final dari Portal Guru.
 
 ## 7. Keamanan password
 

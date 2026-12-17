@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Styles') ?>
+  <style>
+    .stat-value .unit {
+      font-size: 0.92rem;
+      font-weight: 650;
+      letter-spacing: 0;
+      color: var(--muted);
+    }
+    table.data.rekap-table {
+      min-width: 520px;
+    }
+    table.data.rekap-table-wide {
+      min-width: 820px;
+    }
+    .retry-row {
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body class="app" data-page="rekap">
+  <?!= sidebarHtml(session, page) ?>
+  <div class="main-col">
+    <?!= topbarHtml(session, page, title) ?>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2>Rekap data KBM</h2>
+          <p class="sub">Pantau ringkasan kelas, guru, mata pelajaran, dan jumlah jam yang sudah terinput untuk periode terpilih.</p>
+        </div>
+        <div class="page-actions">
+          <div class="filters" aria-label="Filter periode">
+            <div class="field">
+              <label for="rekap-ta">Tahun ajaran</label>
+              <select id="rekap-ta" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="rekap-semester">Semester</label>
+              <select id="rekap-semester" class="select">
+                <option value="1">1 · Ganjil</option>
+                <option value="2">2 · Genap</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-export">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      <div id="load-alert" class="mb-18" hidden></div>
+      <div id="export-result" class="mb-18" hidden></div>
+
+      <section class="stats" aria-label="Ringkasan rekap">
+        <article class="stat">
+          <div class="stat-label">Total kelas</div>
+          <div class="stat-value" id="stat-kelas">—</div>
+          <div class="stat-note" id="stat-kelas-note">Kelas dengan penugasan</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Total guru</div>
+          <div class="stat-value" id="stat-guru">—</div>
+          <div class="stat-note" id="stat-guru-note">Guru dengan penugasan</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Mata pelajaran</div>
+          <div class="stat-value" id="stat-mapel">—</div>
+          <div class="stat-note" id="stat-mapel-note">Mapel unik periode ini</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Total JP terinput</div>
+          <div class="stat-value" id="stat-jp">—</div>
+          <div class="stat-note" id="stat-jp-note">JP mengajar per minggu</div>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="kelas-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="kelas-title">Rekap per kelas</h3>
+            <p class="panel-sub" id="kelas-sub">Jumlah mapel, guru, dan JP pada tiap kelas.</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="kelas-wrap">
+          <table class="data rekap-table">
+            <thead>
+              <tr>
+                <th scope="col">Kelas</th>
+                <th scope="col" class="num">Mapel</th>
+                <th scope="col" class="num">Guru</th>
+                <th scope="col" class="num">JP</th>
+              </tr>
+            </thead>
+            <tbody id="kelas-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="kelas-empty" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="mapel-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="mapel-title">Rekap per mata pelajaran</h3>
+            <p class="panel-sub" id="mapel-sub">Jumlah kelas, guru, dan JP untuk tiap mapel.</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="mapel-wrap">
+          <table class="data rekap-table">
+            <thead>
+              <tr>
+                <th scope="col">Mata pelajaran</th>
+                <th scope="col" class="num">Kelas</th>
+                <th scope="col" class="num">Guru</th>
+                <th scope="col" class="num">JP</th>
+              </tr>
+            </thead>
+            <tbody id="mapel-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="mapel-empty" hidden></div>
+      </section>
+
+      <section class="panel" aria-labelledby="guru-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="guru-title">Rekap per guru</h3>
+            <p class="panel-sub" id="guru-sub">Jumlah mapel, kelas, dan total JP tiap guru.</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="guru-wrap">
+          <table class="data rekap-table-wide">
+            <thead>
+              <tr>
+                <th scope="col">Guru</th>
+                <th scope="col" class="num">Mapel</th>
+                <th scope="col" class="num">Kelas</th>
+                <th scope="col" class="num">JP mengajar</th>
+                <th scope="col" class="num">JP tambahan</th>
+                <th scope="col" class="num">Total JP</th>
+              </tr>
+            </thead>
+            <tbody id="guru-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="guru-empty" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+  <script>
+    const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
+  </script>
+  <?!= include('Client') ?>
+  <script>
+    (function () {
+      const state = {
+        data: null,
+        requestId: 0,
+        ta: '',
+        sem: '1',
+        exporting: false
+      };
+
+      const taSelect = document.getElementById('rekap-ta');
+      const semSelect = document.getElementById('rekap-semester');
+      const exportButton = document.getElementById('btn-export');
+      const loadAlert = document.getElementById('load-alert');
+      const exportResult = document.getElementById('export-result');
+
+      const isAdmin = BOOTSTRAP.session && BOOTSTRAP.session.role === 'ADMIN_KURIKULUM';
+
+      const TABLES = {
+        kelas: {
+          wrap: document.getElementById('kelas-wrap'),
+          empty: document.getElementById('kelas-empty'),
+          body: document.getElementById('kelas-body'),
+          sub: document.getElementById('kelas-sub')
+        },
+        mapel: {
+          wrap: document.getElementById('mapel-wrap'),
+          empty: document.getElementById('mapel-empty'),
+          body: document.getElementById('mapel-body'),
+          sub: document.getElementById('mapel-sub')
+        },
+        guru: {
+          wrap: document.getElementById('guru-wrap'),
+          empty: document.getElementById('guru-empty'),
+          body: document.getElementById('guru-body'),
+          sub: document.getElementById('guru-sub')
+        }
+      };
+
+      const EMPTY_ICON = '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>';
+
+      function sumField(list, field) {
+        return (list || []).reduce(function (sum, row) { return sum + (Number(row[field]) || 0); }, 0);
+      }
+
+      function emptyHtml(title, description) {
+        return EMPTY_ICON +
+          '<h3>' + escapeHtml(title) + '</h3>' +
+          '<p>' + escapeHtml(description) + '</p>' +
+          (isAdmin ? '<a class="btn btn-primary" href="' + escapeHtml(appPath('penugasan')) + '">Tambah penugasan</a>' : '');
+      }
+
+      function loadingHtml() {
+        return '<div class="loading-block"><span class="spinner" aria-hidden="true"></span> Memuat data rekap...</div>';
+      }
+
+      function updateExportState() {
+        const hasData = !!(state.data && state.data.summary && state.data.summary.totalBaris);
+        exportButton.disabled = state.exporting || !hasData;
+      }
+
+      function skeletonStats() {
+        ['stat-kelas', 'stat-guru', 'stat-mapel', 'stat-jp'].forEach(function (id) {
+          document.getElementById(id).innerHTML = '<span class="skeleton skeleton-line" style="display:inline-block;width:58px;"></span>';
+        });
+      }
+
+      function renderFilters(options) {
+        const currentTa = state.ta || options.defaultTahunAjaran;
+        taSelect.innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        if (options.tahunAjaran.indexOf(currentTa) !== -1) taSelect.value = currentTa;
+        else if (options.tahunAjaran.length) taSelect.value = options.tahunAjaran[0];
+        semSelect.value = state.sem;
+      }
+
+      function renderSummary(summary) {
+        document.getElementById('stat-kelas').textContent = formatNumber(summary.totalKelas);
+        document.getElementById('stat-kelas-note').textContent = formatNumber(summary.totalBaris) + ' baris penugasan';
+
+        document.getElementById('stat-guru').textContent = formatNumber(summary.totalGuru);
+        document.getElementById('stat-guru-note').textContent = 'Guru dengan penugasan periode ini';
+
+        document.getElementById('stat-mapel').textContent = formatNumber(summary.totalMapel);
+        document.getElementById('stat-mapel-note').textContent = 'Mapel unik periode ini';
+
+        document.getElementById('stat-jp').innerHTML = formatNumber(summary.totalJpEfektif) + ' <span class="unit">JP</span>';
+        document.getElementById('stat-jp-note').textContent = summary.totalJpTambahan > 0
+          ? formatNumber(summary.totalJp) + ' JP mengajar + ' + formatNumber(summary.totalJpTambahan) + ' JP tugas tambahan'
+          : 'Total JP mengajar per minggu';
+      }
+
+      function renderKelas(list) {
+        const wrap = TABLES.kelas;
+        wrap.sub.textContent = list.length + ' kelas · total ' + formatNumber(sumField(list, 'jp')) + ' JP';
+
+        if (!list.length) {
+          wrap.wrap.hidden = true;
+          wrap.empty.hidden = false;
+          wrap.empty.innerHTML = emptyHtml('Belum ada data kelas', 'Tambahkan baris penugasan untuk periode ini agar rekap kelas muncul.');
+          return;
+        }
+
+        wrap.wrap.hidden = false;
+        wrap.empty.hidden = true;
+        wrap.body.innerHTML = list.map(function (row) {
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.kelas) + '</span></td>' +
+            '<td class="num">' + formatNumber(row.jumlahMapel) + '</td>' +
+            '<td class="num">' + formatNumber(row.jumlahGuru) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.jp) + '</strong></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function renderMapel(list) {
+        const wrap = TABLES.mapel;
+        wrap.sub.textContent = list.length + ' mata pelajaran · total ' + formatNumber(sumField(list, 'jp')) + ' JP';
+
+        if (!list.length) {
+          wrap.wrap.hidden = true;
+          wrap.empty.hidden = false;
+          wrap.empty.innerHTML = emptyHtml('Belum ada data mata pelajaran', 'Tambahkan baris penugasan untuk periode ini agar rekap mapel muncul.');
+          return;
+        }
+
+        wrap.wrap.hidden = false;
+        wrap.empty.hidden = true;
+        wrap.body.innerHTML = list.map(function (row) {
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.mapel) + '</span></td>' +
+            '<td class="num">' + formatNumber(row.jumlahKelas) + '</td>' +
+            '<td class="num">' + formatNumber(row.jumlahGuru) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.jp) + '</strong></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function renderGuru(list) {
+        const wrap = TABLES.guru;
+        wrap.sub.textContent = list.length + ' guru · total ' + formatNumber(sumField(list, 'total_jp')) + ' JP';
+
+        if (!list.length) {
+          wrap.wrap.hidden = true;
+          wrap.empty.hidden = false;
+          wrap.empty.innerHTML = emptyHtml('Belum ada data guru', 'Tambahkan baris penugasan untuk periode ini agar rekap guru muncul.');
+          return;
+        }
+
+        wrap.wrap.hidden = false;
+        wrap.empty.hidden = true;
+        wrap.body.innerHTML = list.map(function (row) {
+          const sub = [row.guru_id, row.nip ? 'NIP ' + row.nip : 'NIP belum diisi'].filter(Boolean).join(' · ');
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nama) + '</span><span class="row-sub">' + escapeHtml(sub) + '</span></td>' +
+            '<td class="num">' + formatNumber(row.jumlahMapel) + '</td>' +
+            '<td class="num">' + formatNumber(row.jumlahKelas) + '</td>' +
+            '<td class="num">' + formatNumber(row.jp_mengajar) + '</td>' +
+            '<td class="num">' + formatNumber(row.jp_tambahan) + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.total_jp) + '</strong></td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function renderLoading() {
+        skeletonStats();
+        Object.keys(TABLES).forEach(function (key) {
+          TABLES[key].wrap.hidden = true;
+          TABLES[key].empty.hidden = false;
+          TABLES[key].empty.innerHTML = loadingHtml();
+        });
+      }
+
+      function renderError(message) {
+        loadAlert.hidden = false;
+        loadAlert.innerHTML =
+          '<div class="alert alert-danger" role="alert">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+          '<div><strong>Data rekap gagal dimuat</strong><span>' + escapeHtml(message) + '</span>' +
+          '<div class="retry-row"><button type="button" class="btn btn-secondary btn-sm" id="retry-load">Coba lagi</button></div></div></div>';
+        const retry = document.getElementById('retry-load');
+        if (retry) retry.addEventListener('click', load);
+
+        Object.keys(TABLES).forEach(function (key) {
+          TABLES[key].wrap.hidden = true;
+          TABLES[key].empty.hidden = false;
+          TABLES[key].empty.innerHTML = '<h3>Data tidak tersedia</h3><p>Periksa koneksi lalu coba lagi.</p>';
+        });
+      }
+
+      async function load() {
+        const requestId = ++state.requestId;
+        state.ta = taSelect.value || state.ta;
+        state.sem = semSelect.value || state.sem;
+        loadAlert.hidden = true;
+        loadAlert.innerHTML = '';
+        renderLoading();
+        updateExportState();
+
+        try {
+          const data = await api('getRekapPageData', {
+            tahunAjaran: state.ta,
+            semester: state.sem
+          });
+
+          if (requestId !== state.requestId) return;
+
+          state.data = data;
+          state.ta = data.period.tahunAjaran;
+          state.sem = data.period.semester;
+          renderFilters(data.options);
+          renderSummary(data.summary);
+          renderKelas(data.perKelas || []);
+          renderMapel(data.perMapel || []);
+          renderGuru(data.perGuru || []);
+          updateExportState();
+        } catch (error) {
+          if (requestId !== state.requestId) return;
+          state.data = null;
+          renderError(cleanError(error));
+          updateExportState();
+          toast(cleanError(error), 'danger');
+        }
+      }
+
+      async function exportPdf() {
+        if (state.exporting) return;
+        state.exporting = true;
+        updateExportState();
+        setBusy(exportButton, true, 'Membuat PDF...');
+        exportResult.hidden = true;
+
+        try {
+          const result = await api('exportRekapPdf', {
+            tahunAjaran: state.ta,
+            semester: state.sem
+          });
+          exportResult.hidden = false;
+          exportResult.innerHTML =
+            '<div class="result-box" role="status">' +
+            '<strong>PDF rekap berhasil dibuat</strong>' +
+            '<p>' + escapeHtml(result.message || '') + '</p>' +
+            '<div class="result-actions">' +
+            '<a class="btn btn-primary btn-sm" href="' + escapeHtml(result.viewUrl) + '" target="_blank" rel="noopener">Buka PDF</a>' +
+            '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(result.downloadUrl) + '" target="_blank" rel="noopener">Unduh PDF</a>' +
+            '</div></div>';
+          toast('PDF rekap berhasil dibuat.');
+        } catch (error) {
+          toast(cleanError(error), 'danger');
+        } finally {
+          state.exporting = false;
+          setBusy(exportButton, false);
+          updateExportState();
+        }
+      }
+
+      taSelect.addEventListener('change', function () {
+        state.ta = taSelect.value;
+        load();
+      });
+
+      semSelect.addEventListener('change', function () {
+        state.sem = semSelect.value;
+        load();
+      });
+
+      exportButton.addEventListener('click', exportPdf);
+
+      load();
+    })();
+  </script>
+</body>
+</html>
