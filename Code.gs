@@ -16,10 +16,12 @@ var PAGE_CONFIG = {
   dashboard: { file: 'Dashboard', title: 'Dashboard', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   rekap: { file: 'Rekap', title: 'Rekap KBM', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   guru: { file: 'Guru', title: 'Data Guru', roles: ['ADMIN_KURIKULUM'] },
+  kelasmapel: { file: 'KelasMapel', title: 'Kelas & Mapel', roles: ['ADMIN_KURIKULUM'] },
   penugasan: { file: 'Penugasan', title: 'Data Penugasan', roles: ['ADMIN_KURIKULUM'] },
   cetak: { file: 'CetakSK', title: 'Cetak SK', roles: ['ADMIN_KURIKULUM'] },
   arsip: { file: 'ArsipDSO', title: 'Arsip DSO', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA'] },
   upload: { file: 'UploadSK', title: 'Upload SK', roles: ['ADMIN_KURIKULUM', 'TATA_USAHA'] },
+  pengaturan: { file: 'Pengaturan', title: 'Pengaturan', roles: ['ADMIN_KURIKULUM'] },
   password: { file: 'UbahPassword', title: 'Ubah Password', roles: ALL_ROLES },
   portal: { file: 'PortalGuru', title: 'Portal Guru', roles: ['GURU'] }
 };
@@ -28,17 +30,21 @@ var NAV_ITEMS = [
   { page: 'dashboard', label: 'Dashboard', icon: 'dashboard', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   { page: 'rekap', label: 'Rekap', icon: 'chart', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH'] },
   { page: 'guru', label: 'Data Guru', icon: 'users', group: 'main', roles: ['ADMIN_KURIKULUM'] },
+  { page: 'kelasmapel', label: 'Kelas & Mapel', icon: 'book', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'penugasan', label: 'Penugasan', icon: 'list', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'cetak', label: 'Cetak SK', icon: 'printer', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'arsip', label: 'Arsip DSO', icon: 'folder', group: 'main', roles: ['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH', 'TATA_USAHA'] },
   { page: 'upload', label: 'Upload SK', icon: 'upload', group: 'main', roles: ['ADMIN_KURIKULUM', 'TATA_USAHA'] },
   { page: 'portal', label: 'Portal Guru', icon: 'user', group: 'main', roles: ['GURU'] },
+  { page: 'pengaturan', label: 'Pengaturan', icon: 'settings', group: 'main', roles: ['ADMIN_KURIKULUM'] },
   { page: 'password', label: 'Ubah Password', icon: 'key', group: 'akun', roles: ALL_ROLES }
 ];
 
 var SHEET_SCHEMA = {
   Users: ['email', 'nama', 'password', 'role', 'guru_id', 'aktif', 'updated_at'],
   Guru: ['guru_id', 'nip', 'nama', 'max_jam', 'aktif'],
+  Kelas: ['nama'],
+  Mapel: ['nama'],
   Penugasan: ['id', 'guru_id', 'nama_guru', 'mapel', 'kelas', 'jp', 'tugas_tambahan', 'tahun_ajaran', 'semester', 'catatan'],
   ArsipDSO: ['id', 'tahun_ajaran', 'semester', 'jenis', 'nomor_sk', 'tanggal_sk', 'status', 'file_id', 'signed_file_id', 'uploaded_by', 'uploaded_at', 'catatan'],
   Pengaturan: ['key', 'value'],
@@ -240,6 +246,8 @@ function navIcon(name) {
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
     key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2"/><path d="M16 7l3 3"/><path d="M19 4l2 2"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
     menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
     close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
@@ -265,6 +273,22 @@ function getSheet(name) {
   if (!sheet) {
     throw new Error('Sheet "' + name + '" belum ada. Jalankan "Inisialisasi Database" dari menu SK-KBM di spreadsheet.');
   }
+  return sheet;
+}
+
+function ensureTable(name) {
+  var headers = SHEET_SCHEMA[name];
+  if (!headers) throw new Error('Tabel "' + name + '" tidak dikenal.');
+  var db = getDb();
+  var sheet = db.getSheetByName(name);
+  if (sheet) return sheet;
+  sheet = db.insertSheet(name);
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length)
+    .setFontWeight('bold')
+    .setBackground('#FDE8D6')
+    .setFontColor('#4B2F21');
+  sheet.setFrozenRows(1);
   return sheet;
 }
 
@@ -392,6 +416,85 @@ function setActivePeriod(payload) {
     ok: true,
     message: 'Periode aktif diubah ke ' + ta + ' semester ' + semester + '.',
     period: { tahunAjaran: ta, semester: semester }
+  };
+}
+
+var EDITABLE_SETTINGS = [
+  'NAMA_SEKOLAH',
+  'NAMA_KEPSEK',
+  'NIP_KEPSEK',
+  'TEMPLATE_DOCS_ID',
+  'FOLDER_OUTPUT_ID',
+  'FOLDER_ARSIP_ID',
+  'TAHUN_AJARAN_AKTIF',
+  'SEMESTER_AKTIF',
+  'HASH_MODE',
+  'PASSWORD_DEFAULT',
+  'PASSWORD_SALT'
+];
+
+function getPengaturanPageData() {
+  requireRole(['ADMIN_KURIKULUM']);
+  var settings = {};
+  EDITABLE_SETTINGS.forEach(function (key) {
+    settings[key] = getSetting(key);
+  });
+  return { settings: settings };
+}
+
+function savePengaturan(payload) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  payload = payload || {};
+
+  var namaSekolah = trimmed(payload.NAMA_SEKOLAH);
+  if (!namaSekolah) throw new Error('Nama sekolah wajib diisi.');
+
+  var ta = trimmed(payload.TAHUN_AJARAN_AKTIF);
+  if (ta) {
+    if (!/^\d{4}\/\d{4}$/.test(ta)) {
+      throw new Error('Tahun ajaran aktif harus berformat 2026/2027 atau dikosongkan.');
+    }
+    var parts = ta.split('/');
+    if (Number(parts[1]) !== Number(parts[0]) + 1) {
+      throw new Error('Tahun ajaran aktif tidak valid. Contoh yang benar: 2026/2027.');
+    }
+  }
+
+  var hashRaw = String(payload.HASH_MODE === undefined || payload.HASH_MODE === null ? 'TRUE' : payload.HASH_MODE)
+    .trim().toUpperCase();
+  var hashMode = hashRaw === 'FALSE' ? 'FALSE' : 'TRUE';
+  var passwordDefault = trimmed(payload.PASSWORD_DEFAULT);
+  if (!passwordDefault) throw new Error('Password default tidak boleh kosong.');
+
+  var values = {
+    NAMA_SEKOLAH: namaSekolah,
+    NAMA_KEPSEK: trimmed(payload.NAMA_KEPSEK),
+    NIP_KEPSEK: trimmed(payload.NIP_KEPSEK),
+    TEMPLATE_DOCS_ID: trimmed(payload.TEMPLATE_DOCS_ID),
+    FOLDER_OUTPUT_ID: trimmed(payload.FOLDER_OUTPUT_ID),
+    FOLDER_ARSIP_ID: trimmed(payload.FOLDER_ARSIP_ID),
+    TAHUN_AJARAN_AKTIF: ta,
+    SEMESTER_AKTIF: normalizeSemester(payload.SEMESTER_AKTIF),
+    HASH_MODE: hashMode,
+    PASSWORD_DEFAULT: passwordDefault,
+    PASSWORD_SALT: trimmed(payload.PASSWORD_SALT) || 'sk-kbm-smk'
+  };
+
+  var changed = [];
+  EDITABLE_SETTINGS.forEach(function (key) {
+    if (getSetting(key) !== values[key]) {
+      saveSetting(key, values[key]);
+      changed.push(key);
+    }
+  });
+
+  if (changed.length) {
+    logAktivitas(session.email, 'UBAH_PENGATURAN', changed.join(', '));
+  }
+  return {
+    ok: true,
+    message: changed.length ? 'Pengaturan disimpan.' : 'Tidak ada perubahan pengaturan.',
+    settings: values
   };
 }
 

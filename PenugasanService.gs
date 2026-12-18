@@ -43,6 +43,8 @@ function buildPenugasanOptions() {
   years[activePeriod.tahunAjaran] = true;
   var mapelSet = {};
   var kelasSet = {};
+  getReferensiNames('mapel').forEach(function (nama) { mapelSet[nama] = true; });
+  getReferensiNames('kelas').forEach(function (nama) { kelasSet[nama] = true; });
   readTable('Penugasan').forEach(function (row) {
     var ta = trimmed(row.tahun_ajaran);
     if (ta) years[ta] = true;
@@ -167,6 +169,9 @@ function savePenugasan(payload) {
     semester: semester,
     catatan: catatan
   };
+
+  ensureReferensiValue('mapel', mapel);
+  ensureReferensiValue('kelas', kelas);
 
   var rows = readTable('Penugasan');
 

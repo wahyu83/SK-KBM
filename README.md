@@ -11,7 +11,7 @@ appsscript.json     Konfigurasi Web App dan scope OAuth
 Code.gs             Router halaman, helper spreadsheet, util
 Auth.gs             Login, logout, session, ubah password, requireRole
 Setup.gs            Inisialisasi sheet, pengaturan awal, admin pertama
-Master.gs           CRUD Guru
+Master.gs           CRUD Guru, Kelas, Mapel
 PenugasanService.gs CRUD Penugasan, beban kerja, dashboard, portal guru
 RekapService.gs     Rekap kelas, guru, mapel, jumlah jam, export PDF rekap
 SkGenerator.gs      Generate SK: copy Docs, placeholder, ekspor PDF
@@ -23,8 +23,10 @@ Index.html          Login
 Dashboard.html      Dashboard beban kerja
 Rekap.html          Rekap data KBM dan export PDF
 Guru.html           Master data guru
+KelasMapel.html     CRUD kelas dan mata pelajaran
 Penugasan.html      Data penugasan
 CetakSK.html        Generator SK
+Pengaturan.html     Pengaturan sekolah, periode aktif, Drive, dan password
 UbahPassword.html   Ubah password
 UploadSK.html       Upload SK bertanda tangan
 ArsipDSO.html       Arsip dan pencarian
@@ -42,7 +44,7 @@ Denied.html         Halaman akses ditolak
 4. Simpan, lalu muat ulang spreadsheet.
 5. Dari menu **SK-KBM → Inisialisasi Database**, jalankan inisialisasi.
 
-Inisialisasi membuat sheet `Users`, `Guru`, `Penugasan`, `ArsipDSO`, `Pengaturan`, dan `Log`, mengisi header, nilai pengaturan awal, serta satu akun admin:
+Inisialisasi membuat sheet `Users`, `Guru`, `Kelas`, `Mapel`, `Penugasan`, `ArsipDSO`, `Pengaturan`, dan `Log`, mengisi header, nilai pengaturan awal, serta satu akun admin:
 
 ```
 Email    : admin@sekolah.sch.id
@@ -65,7 +67,7 @@ Segera masuk dan ubah password melalui halaman **Ubah Password**.
 | `PASSWORD_DEFAULT` | `admin123` | Password awal akun baru |
 | `PASSWORD_SALT` | `sk-kbm-smk` | Salt hash, jangan diubah setelah ada user |
 | `TAHUN_AJARAN_AKTIF` | `2026/2027` | Tahun ajaran default di semua halaman. Kosongkan untuk memakai tahun ajaran berjalan |
-| `SEMESTER_AKTIF` | `1` | Semester default (`1` Ganjil / `2` Genap). Bisa diubah lewat panel **Periode aktif** di Dashboard |
+| `SEMESTER_AKTIF` | `1` | Semester default (`1` Ganjil / `2` Genap). Bisa diubah lewat menu **Pengaturan** atau panel **Periode aktif** di Dashboard |
 
 ID folder/file diambil dari URL Google Drive, misalnya:
 `https://drive.google.com/drive/folders/1XyZ...` → ID-nya `1XyZ...`.
@@ -110,7 +112,7 @@ Karena `executeAs: USER_ACCESSING`, setiap pengguna Web App harus diberi akses k
 
 | Role | Halaman |
 |---|---|
-| `ADMIN_KURIKULUM` | Dashboard, Rekap, Guru, Penugasan, Cetak SK, Arsip, Upload, Ubah Password |
+| `ADMIN_KURIKULUM` | Dashboard, Rekap, Guru, Kelas & Mapel, Penugasan, Cetak SK, Arsip, Upload, Pengaturan, Ubah Password |
 | `KEPALA_SEKOLAH` | Dashboard, Rekap, Arsip, Ubah Password |
 | `TATA_USAHA` | Arsip, Upload SK, Ubah Password |
 | `GURU` | Portal Guru, Ubah Password |
@@ -119,8 +121,8 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 
 ## 6. Alur kerja
 
-1. **Admin** menambah guru di halaman Data Guru.
-2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP).
+1. **Admin** menambah guru di halaman Data Guru, serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
+2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
 5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF masuk folder output dan Sheet `ArsipDSO` dengan status `DRAFT`.

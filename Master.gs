@@ -118,3 +118,132 @@ function deleteGuru(guruId) {
   logAktivitas(session.email, 'HAPUS_GURU', id + ' · ' + trimmed(guruRows[0].nama));
   return { ok: true, message: 'Data guru dihapus.' };
 }
+
+/* ------------------------------------------------------------------ */
+/* Master Kelas & Mapel                                               */
+/* ------------------------------------------------------------------ */
+
+var REFERENSI = {
+  kelas: { sheet: 'Kelas', label: 'Kelas', field: 'kelas', maxLength: 60, logPrefix: 'KELAS' },
+  mapel: { sheet: 'Mapel', label: 'Mata pelajaran', field: 'mapel', maxLength: 80, logPrefix: 'MAPEL' }
+};
+
+function getReferensiNames(kind) {
+  var config = REFERENSI[kind];
+  if (!config) throw new Error('Jenis master data tidak dikenal.');
+  ensureTable(config.sheet);
+  return readTable(config.sheet)
+    .map(function (row) { return trimmed(row.nama); })
+    .filter(function (nama) { return !!nama; })
+    .sort(function (a, b) { return a.localeCompare(b, 'id'); });
+}
+
+function getKelasMapelPageData() {
+  requireRole(['ADMIN_KURIKULUM']);
+  return {
+    kelas: getReferensiNames('kelas'),
+    mapel: getReferensiNames('mapel')
+  };
+}
+
+function ensureReferensiValue(kind, nama) {
+  var config = REFERENSI[kind];
+  var value = trimmed(nama);
+  if (!value) return;
+  ensureTable(config.sheet);
+  var exists = readTable(config.sheet).some(function (row) {
+    return trimmed(row.nama).toLowerCase() === value.toLowerCase();
+  });
+  if (!exists) appendRecord(config.sheet, { nama: value });
+}
+
+function saveReferensi(kind, payload) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  var config = REFERENSI[kind];
+  payload = payload || {};
+
+  var mode = payload.mode === 'edit' ? 'edit' : 'create';
+  var nama = trimmed(payload.nama);
+  var original = trimmed(payload.original);
+
+  if (!nama) throw new Error(config.label + ' wajib diisi.');
+  if (nama.length > config.maxLength) {
+    throw new Error(config.label + ' maksimal ' + config.maxLength + ' karakter.');
+  }
+
+  ensureTable(config.sheet);
+  var rows = readTable(config.sheet);
+  var duplicate = rows.filter(function (row) {
+    return trimmed(row.nama).toLowerCase() === nama.toLowerCase();
+  });
+
+  if (mode === 'create') {
+    if (duplicate.length) throw new Error(config.label + ' "' + nama + '" sudah ada.');
+    appendRecord(config.sheet, { nama: nama });
+    logAktivitas(session.email, 'TAMBAH_' + config.logPrefix, nama);
+    return { ok: true, message: config.label + ' ' + nama + ' ditambahkan.' };
+  }
+
+  var existing = rows.filter(function (row) {
+    return trimmed(row.nama) === original;
+  })[0];
+  if (!existing) throw new Error(config.label + ' "' + original + '" tidak ditemukan.');
+  if (trimmed(existing.nama) === nama) {
+    return { ok: true, message: 'Tidak ada perubahan.' };
+  }
+  if (duplicate.length && trimmed(existing.nama).toLowerCase() !== nama.toLowerCase()) {
+    throw new Error(config.label + ' "' + nama + '" sudah ada.');
+  }
+
+  updateRecord(config.sheet, existing._row, { nama: nama });
+  readTable('Penugasan').forEach(function (row) {
+    if (trimmed(row[config.field]).toLowerCase() === original.toLowerCase()) {
+      var patch = {};
+      patch[config.field] = nama;
+      updateRecord('Penugasan', row._row, patch);
+    }
+  });
+  logAktivitas(session.email, 'UBAH_' + config.logPrefix, original + ' → ' + nama);
+  return { ok: true, message: config.label + ' diperbarui menjadi ' + nama + '.' };
+}
+
+function deleteReferensi(kind, nama) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  var config = REFERENSI[kind];
+  var target = trimmed(nama);
+  if (!target) throw new Error(config.label + ' tidak valid.');
+
+  ensureTable(config.sheet);
+  var rows = readTable(config.sheet);
+  var existing = rows.filter(function (row) {
+    return trimmed(row.nama) === target;
+  })[0];
+  if (!existing) throw new Error(config.label + ' "' + target + '" tidak ditemukan.');
+
+  var used = readTable('Penugasan').filter(function (row) {
+    return trimmed(row[config.field]).toLowerCase() === target.toLowerCase();
+  });
+  if (used.length) {
+    throw new Error(config.label + ' ini masih dipakai pada ' + used.length + ' baris penugasan. Hapus atau ubah penugasannya terlebih dahulu.');
+  }
+
+  deleteRecord(config.sheet, existing._row);
+  logAktivitas(session.email, 'HAPUS_' + config.logPrefix, target);
+  return { ok: true, message: config.label + ' ' + target + ' dihapus.' };
+}
+
+function saveKelas(payload) {
+  return saveReferensi('kelas', payload);
+}
+
+function saveMapel(payload) {
+  return saveReferensi('mapel', payload);
+}
+
+function deleteKelas(nama) {
+  return deleteReferensi('kelas', nama);
+}
+
+function deleteMapel(nama) {
+  return deleteReferensi('mapel', nama);
+}
