@@ -121,7 +121,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 
 ## 6. Alur kerja
 
-1. **Admin** menambah guru di halaman Data Guru, serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
+1. **Admin** menambah guru di halaman Data Guru (termasuk jabatan serta pangkat/golongan ruang), serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
 2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
