@@ -235,7 +235,7 @@
         if (!preview) return;
 
         previewPeriod.textContent = preview.tahunAjaran + ' · Sem ' + preview.semester;
-        previewSub.textContent = preview.count + ' baris penugasan akan dimasukkan.';
+        previewSub.textContent = preview.count + ' baris · ' + preview.guruCount + ' guru akan dimasukkan ke SK.';
 
         if (!preview.count) {
           previewBody.innerHTML =
@@ -248,6 +248,7 @@
           return;
         }
 
+        const blocks = preview.blocks || [];
         previewBody.innerHTML =
           '<div class="preview-box">' +
           '<div class="preview-stats">' +
@@ -256,14 +257,14 @@
           '<div class="preview-stat"><strong>' + formatNumber(preview.totalJp) + '</strong><span>Total JP</span></div>' +
           '</div>' +
           '<ul class="preview-list">' +
-          preview.rows.map(function (row) {
-            return '<li><span class="pl-name" title="' + escapeHtml(row.nama_guru) + '">' + escapeHtml(row.nama_guru) + '</span>' +
+          blocks.map(function (block) {
+            return '<li><span class="pl-name" title="' + escapeHtml(block.nama_guru) + '">' + escapeHtml(block.nama_guru) + '</span>' +
               '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
-              escapeHtml(row.mapel) + ' · ' + escapeHtml(row.kelas) + ' · ' + row.jp + ' JP</span></li>';
+              escapeHtml(block.guru_id) + ' · ' + formatNumber(block.rowCount) + ' baris · ' + formatNumber(block.total_jp) + ' JP</span></li>';
           }).join('') +
           '</ul>' +
-          (preview.count > preview.rows.length
-            ? '<p style="margin-top:9px;font-size:0.72rem;color:var(--faint);">+ ' + (preview.count - preview.rows.length) + ' baris lainnya akan ikut tercetak.</p>'
+          (preview.guruCount > blocks.length
+            ? '<p style="margin-top:9px;font-size:0.72rem;color:var(--faint);">+ ' + (preview.guruCount - blocks.length) + ' guru lainnya akan ikut tercetak.</p>'
             : '') +
           '</div>' +
           '<div class="checklist">' +

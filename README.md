@@ -87,13 +87,19 @@ Template adalah file Google Docs biasa. Buat kop sekolah, logo, dan format tanda
 | `{{nama_kepsek}}` | Dari Sheet Pengaturan |
 | `{{nip_kepsek}}` | Dari Sheet Pengaturan |
 
-Template **wajib memiliki satu tabel** dengan **6 kolom** dan minimal satu baris header, dengan urutan:
+Template **wajib memiliki satu tabel** sebagai area daftar guru. Baris dan kolom tabel template akan diganti; generator menulis satu blok per guru, diurutkan berdasarkan `guru_id`:
 
 ```
-No | Guru | Mapel | Kelas | JP | Tugas Tambahan
+NAMA GURU, S.Pd.
+Jabatan: Guru Ahli Madya Pangkat: Pembina TK.1, IV/b
+Tugas Tambahan: Wakil Kepala Sekolah Bidang Kurikulum, Wali Kelas X TKJ 1
+Tugas Mengajar : Beban Tugas Mengajar 8JP
+Bahasa Inggris – XI TKJ 1 – 4JP
+Bahasa Inggris – XI TKJ 2 – 4JP
+Beban Tugas Mengajar dan Tugas Tambahan: 20JP
 ```
 
-Generator menambahkan baris data setelah baris yang sudah ada. Sisakan hanya baris header di tabel template agar data tidak berulang. Placeholder hanya diganti di body dokumen, bukan di header/footer.
+Jabatan dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`. Tabel template boleh memiliki berapa pun kolom; sel pada tiap baris akan digabung menjadi satu sel. Placeholder hanya diganti di body dokumen, bukan di header/footer.
 
 ## 4. Deploy Web App
 

@@ -31,24 +31,104 @@ function buildSettingsReady() {
   };
 }
 
+function sortPenugasanByGuruId(rows) {
+  return rows.slice().sort(function (a, b) {
+    var byId = String(a.guru_id || '').localeCompare(String(b.guru_id || ''), 'id');
+    if (byId !== 0) return byId;
+    var byClass = String(a.kelas || '').localeCompare(String(b.kelas || ''), 'id');
+    if (byClass !== 0) return byClass;
+    return String(a.mapel || '').localeCompare(String(b.mapel || ''), 'id');
+  });
+}
+
+function cleanTugasTambahanLabel(text) {
+  var value = trimmed(text);
+  if (!value) return '';
+  var cleaned = value.replace(/\s*[\(\[]?\s*\d+(?:[.,]\d+)?\s*jp\s*[\)\]]?\s*$/i, '').trim();
+  return cleaned || value;
+}
+
+function buildSkBlocks(tahunAjaran, semester, rows) {
+  ensureTable('Guru');
+  var source = rows || readPenugasanRows(tahunAjaran, semester);
+  var sorted = sortPenugasanByGuruId(source);
+  var guruMap = buildGuruMap();
+  var groups = {};
+  var order = [];
+
+  sorted.forEach(function (row) {
+    var key = String(row.guru_id || '').toUpperCase();
+    if (!groups[key]) {
+      groups[key] = {
+        guru_id: row.guru_id,
+        nama_guru: row.nama_guru,
+        jabatan: '',
+        pangkat_golongan: '',
+        tugas_tambahan: [],
+        rows: [],
+        total_jp_mengajar: 0,
+        total_jp_tambahan: 0,
+        total_jp: 0,
+        tugas_tambahan_text: ''
+      };
+      order.push(key);
+    }
+    var block = groups[key];
+    block.rows.push({ mapel: row.mapel, kelas: row.kelas, jp: row.jp });
+    block.total_jp_mengajar += row.jp;
+    block.total_jp_tambahan += parseJpTambahan(row.tugas_tambahan);
+    var tugas = cleanTugasTambahanLabel(row.tugas_tambahan);
+    if (tugas && block.tugas_tambahan.indexOf(tugas) === -1) {
+      block.tugas_tambahan.push(tugas);
+    }
+  });
+
+  return order.map(function (key) {
+    var block = groups[key];
+    var guru = guruMap[String(block.guru_id || '').toUpperCase()];
+    if (guru) {
+      block.nama_guru = guru.nama || block.nama_guru;
+      block.jabatan = guru.jabatan || '';
+      block.pangkat_golongan = guru.pangkat_golongan || '';
+    }
+    block.tugas_tambahan_text = block.tugas_tambahan.join(', ');
+    block.total_jp = block.total_jp_mengajar + block.total_jp_tambahan;
+    return block;
+  }).sort(function (a, b) {
+    return String(a.guru_id || '').localeCompare(String(b.guru_id || ''), 'id');
+  });
+}
+
 function buildSkPreview(tahunAjaran, semester) {
   var rows = readPenugasanRows(tahunAjaran, semester);
-  var guruSet = {};
-  rows.forEach(function (row) { guruSet[row.guru_id] = true; });
+  var blocks = buildSkBlocks(tahunAjaran, semester, rows);
+  var sortedRows = sortPenugasanByGuruId(rows);
 
   return {
     tahunAjaran: tahunAjaran,
     semester: semester,
     count: rows.length,
-    guruCount: Object.keys(guruSet).length,
+    guruCount: blocks.length,
     totalJp: rows.reduce(function (sum, row) { return sum + row.jp; }, 0),
-    rows: rows.slice(0, 6).map(function (row) {
+    rows: sortedRows.slice(0, 6).map(function (row) {
       return {
         nama_guru: row.nama_guru,
         mapel: row.mapel,
         kelas: row.kelas,
         jp: row.jp,
         tugas_tambahan: row.tugas_tambahan
+      };
+    }),
+    blocks: blocks.slice(0, 6).map(function (block) {
+      return {
+        guru_id: block.guru_id,
+        nama_guru: block.nama_guru,
+        jabatan: block.jabatan,
+        pangkat_golongan: block.pangkat_golongan,
+        tugas_tambahan: block.tugas_tambahan_text,
+        total_jp_mengajar: block.total_jp_mengajar,
+        total_jp: block.total_jp,
+        rowCount: block.rows.length
       };
     })
   };
@@ -89,6 +169,72 @@ function getNextNomorSK() {
 
 function replacePlaceholder(body, key, value) {
   body.replaceText('\\{\\{' + key + '\\}\\}', String(value === undefined || value === null ? '' : value));
+}
+
+function formatJpNumber(value) {
+  var number = Number(value) || 0;
+  if (Math.floor(number) === number) return String(number);
+  return String(Math.round(number * 100) / 100).replace('.', ',');
+}
+
+function setCompactSpacing(paragraph) {
+  paragraph.setSpacingBefore(0);
+  paragraph.setSpacingAfter(0);
+}
+
+function mergeRowToSingleCell(row) {
+  try {
+    var guard = 0;
+    while (row.getNumCells() > 1 && guard < 20) {
+      row.getCell(1).merge();
+      guard += 1;
+    }
+  } catch (err) {
+    // Tetap gunakan sel pertama bila penggabungan sel tidak didukung.
+  }
+}
+
+function renderSkBlock(cell, block) {
+  cell.clear();
+  var paragraph = null;
+  if (cell.getNumChildren()) {
+    var first = cell.getChild(0);
+    if (first.getType() === DocumentApp.ElementType.PARAGRAPH) {
+      paragraph = first.asParagraph();
+      paragraph.setText('');
+    }
+  }
+  if (!paragraph) paragraph = cell.appendParagraph('');
+
+  setCompactSpacing(paragraph);
+  paragraph.appendText(block.nama_guru || '-').setBold(true);
+
+  paragraph = cell.appendParagraph('');
+  setCompactSpacing(paragraph);
+  paragraph.appendText('Jabatan: ').setBold(true);
+  paragraph.appendText((block.jabatan || '-') + ' ');
+  paragraph.appendText('Pangkat: ').setBold(true);
+  paragraph.appendText(block.pangkat_golongan || '-');
+
+  paragraph = cell.appendParagraph('');
+  setCompactSpacing(paragraph);
+  paragraph.appendText('Tugas Tambahan: ').setBold(true);
+  paragraph.appendText(block.tugas_tambahan_text || '-');
+
+  paragraph = cell.appendParagraph('');
+  setCompactSpacing(paragraph);
+  paragraph.appendText('Tugas Mengajar : ').setBold(true);
+  paragraph.appendText('Beban Tugas Mengajar ' + formatJpNumber(block.total_jp_mengajar) + 'JP');
+
+  block.rows.forEach(function (item) {
+    var line = cell.appendParagraph('');
+    setCompactSpacing(line);
+    line.appendText(item.mapel + ' – ' + item.kelas + ' – ' + formatJpNumber(item.jp) + 'JP');
+  });
+
+  var total = cell.appendParagraph('');
+  setCompactSpacing(total);
+  total.appendText('Beban Tugas Mengajar dan Tugas Tambahan: ' + formatJpNumber(block.total_jp) + 'JP').setBold(true);
 }
 
 /**
@@ -167,22 +313,20 @@ function generateSK(payload) {
 
     var tables = body.getTables();
     if (!tables.length) {
-      throw new Error('Template Docs tidak memiliki tabel penugasan. Tambahkan tabel dengan 6 kolom (No, Guru, Mapel, Kelas, JP, Tugas Tambahan).');
+      throw new Error('Template Docs tidak memiliki tabel untuk daftar guru. Tambahkan satu tabel di template.');
     }
 
     var table = tables[0];
-    if (table.getNumRows() > 0 && table.getRow(0).getNumCells() < 6) {
-      throw new Error('Tabel pada template minimal harus memiliki 6 kolom.');
+    var blocks = buildSkBlocks(tahunAjaran, semester, rows);
+    if (table.getNumRows() === 0) table.appendTableRow();
+    while (table.getNumRows() > 1) {
+      table.removeRow(table.getNumRows() - 1);
     }
 
-    rows.forEach(function (row, index) {
-      var tableRow = table.appendTableRow();
-      tableRow.appendTableCell(String(index + 1));
-      tableRow.appendTableCell(row.nama_guru);
-      tableRow.appendTableCell(row.mapel);
-      tableRow.appendTableCell(row.kelas);
-      tableRow.appendTableCell(String(row.jp));
-      tableRow.appendTableCell(row.tugas_tambahan || '-');
+    blocks.forEach(function (block, index) {
+      var tableRow = index === 0 ? table.getRow(0) : table.appendTableRow();
+      mergeRowToSingleCell(tableRow);
+      renderSkBlock(tableRow.getCell(0), block);
     });
 
     doc.saveAndClose();
