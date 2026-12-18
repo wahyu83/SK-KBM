@@ -200,23 +200,13 @@ function setBoldRange(paragraph, start, end) {
 }
 
 function renderSkBlock(cell, block) {
-  cell.clear();
   var name = block.nama_guru || '-';
-
-  var paragraph = null;
-  if (cell.getNumChildren()) {
-    var first = cell.getChild(0);
-    if (first.getType() === DocumentApp.ElementType.PARAGRAPH) {
-      paragraph = first.asParagraph();
-    }
-  }
-  if (paragraph) paragraph.setText(name);
-  else paragraph = cell.appendParagraph(name);
-  setCompactSpacing(paragraph);
-  paragraph.editAsText().setBold(true);
+  cell.setText(name);
+  cell.editAsText().setBold(true);
 
   var jabatanLine = 'Jabatan: ' + (block.jabatan || '-') + ' Pangkat: ' + (block.pangkat_golongan || '-');
-  paragraph = cell.appendParagraph(jabatanLine);
+  var paragraph = cell.appendParagraph(jabatanLine);
+  paragraph.setBold(false);
   setCompactSpacing(paragraph);
   setBoldRange(paragraph, 0, 'Jabatan: '.length - 1);
   var pangkatStart = jabatanLine.indexOf('Pangkat: ');
@@ -224,22 +214,25 @@ function renderSkBlock(cell, block) {
 
   var tugasLabel = 'Tugas Tambahan: ';
   paragraph = cell.appendParagraph(tugasLabel + (block.tugas_tambahan_text || '-'));
+  paragraph.setBold(false);
   setCompactSpacing(paragraph);
   setBoldRange(paragraph, 0, tugasLabel.length - 1);
 
   var mengajarLabel = 'Tugas Mengajar : ';
   paragraph = cell.appendParagraph(mengajarLabel + 'Beban Tugas Mengajar ' + formatJpNumber(block.total_jp_mengajar) + 'JP');
+  paragraph.setBold(false);
   setCompactSpacing(paragraph);
   setBoldRange(paragraph, 0, mengajarLabel.length - 1);
 
   block.rows.forEach(function (item) {
     var line = cell.appendParagraph((item.mapel || '-') + ' – ' + (item.kelas || '-') + ' – ' + formatJpNumber(item.jp) + 'JP');
+    line.setBold(false);
     setCompactSpacing(line);
   });
 
   var total = cell.appendParagraph('Beban Tugas Mengajar dan Tugas Tambahan: ' + formatJpNumber(block.total_jp) + 'JP');
   setCompactSpacing(total);
-  total.editAsText().setBold(true);
+  total.setBold(true);
 }
 
 /**
