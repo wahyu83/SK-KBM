@@ -41,6 +41,8 @@
               <tr>
                 <th scope="col">Guru</th>
                 <th scope="col">NIP / NUPTK</th>
+                <th scope="col">Jabatan</th>
+                <th scope="col">Pangkat / Gol. Ruang</th>
                 <th scope="col" class="num">Max jam</th>
                 <th scope="col">Status</th>
                 <th scope="col" class="num">Aksi</th>
@@ -76,6 +78,14 @@
           <div class="field col-span-2">
             <label for="guru-nama">Nama lengkap</label>
             <input id="guru-nama" name="nama" class="input" placeholder="Nama guru beserta gelar" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="guru-jabatan">Jabatan</label>
+            <input id="guru-jabatan" name="jabatan" class="input" placeholder="Contoh: Guru Muda" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="guru-pangkat">Pangkat / Golongan ruang</label>
+            <input id="guru-pangkat" name="pangkat_golongan" class="input" placeholder="Contoh: Penata Muda / III a" maxlength="80">
           </div>
           <div class="field">
             <label for="guru-max">Maksimal jam per minggu</label>
@@ -123,6 +133,8 @@
       const idHint = document.getElementById('guru-id-hint');
       const nameInput = document.getElementById('guru-nama');
       const nipInput = document.getElementById('guru-nip');
+      const jabatanInput = document.getElementById('guru-jabatan');
+      const pangkatInput = document.getElementById('guru-pangkat');
       const maxInput = document.getElementById('guru-max');
       const activeInput = document.getElementById('guru-aktif');
 
@@ -146,6 +158,8 @@
         for (let i = 0; i < 4; i++) {
           html += '<tr><td><div class="skeleton skeleton-line" style="width:160px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:100px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:34px;margin-left:auto;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:64px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:60px;margin-left:auto;"></div></td></tr>';
@@ -174,7 +188,7 @@
       function render() {
         const query = state.query.toLowerCase();
         const rows = query ? state.rows.filter(function (row) {
-          return (row.nama + ' ' + row.nip + ' ' + row.guru_id).toLowerCase().indexOf(query) !== -1;
+          return (row.nama + ' ' + row.nip + ' ' + row.guru_id + ' ' + row.jabatan + ' ' + row.pangkat_golongan).toLowerCase().indexOf(query) !== -1;
         }) : state.rows;
 
         document.getElementById('guru-count').textContent = state.rows.length + ' guru terdaftar' +
@@ -198,6 +212,8 @@
           return '<tr>' +
             '<td><span class="cell-strong">' + escapeHtml(row.nama) + '</span><span class="row-sub">ID ' + escapeHtml(row.guru_id) + '</span></td>' +
             '<td>' + (row.nip ? escapeHtml(row.nip) : '<span class="cell-muted">Belum diisi</span>') + '</td>' +
+            '<td>' + (row.jabatan ? escapeHtml(row.jabatan) : '<span class="cell-muted">—</span>') + '</td>' +
+            '<td>' + (row.pangkat_golongan ? escapeHtml(row.pangkat_golongan) : '<span class="cell-muted">—</span>') + '</td>' +
             '<td class="num">' + formatNumber(row.max_jam) + ' JP</td>' +
             '<td>' + statusChip + '</td>' +
             '<td><div class="table-actions">' +
@@ -243,6 +259,8 @@
         idHint.textContent = 'ID guru tidak dapat diubah agar relasi penugasan tetap aman.';
         nameInput.value = row.nama;
         nipInput.value = row.nip;
+        jabatanInput.value = row.jabatan;
+        pangkatInput.value = row.pangkat_golongan;
         maxInput.value = row.max_jam;
         activeInput.checked = row.aktif;
         openModal('guru-modal');
@@ -302,6 +320,8 @@
             guru_id: idInput.value.trim().toUpperCase(),
             nip: nipInput.value.trim(),
             nama: nameInput.value.trim(),
+            jabatan: jabatanInput.value.trim(),
+            pangkat_golongan: pangkatInput.value.trim(),
             max_jam: Number(maxInput.value),
             aktif: activeInput.checked
           });

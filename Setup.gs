@@ -45,6 +45,10 @@ function initializeDatabase() {
     }
   });
 
+  names.forEach(function (name) {
+    ensureTable(name);
+  });
+
   __settingsCache = null;
 
   Object.keys(DEFAULT_SETTINGS).forEach(function (key) {

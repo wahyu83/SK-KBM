@@ -42,7 +42,7 @@ var NAV_ITEMS = [
 
 var SHEET_SCHEMA = {
   Users: ['email', 'nama', 'password', 'role', 'guru_id', 'aktif', 'updated_at'],
-  Guru: ['guru_id', 'nip', 'nama', 'max_jam', 'aktif'],
+  Guru: ['guru_id', 'nip', 'nama', 'jabatan', 'pangkat_golongan', 'max_jam', 'aktif'],
   Kelas: ['nama'],
   Mapel: ['nama'],
   Penugasan: ['id', 'guru_id', 'nama_guru', 'mapel', 'kelas', 'jp', 'tugas_tambahan', 'tahun_ajaran', 'semester', 'catatan'],
@@ -281,10 +281,21 @@ function ensureTable(name) {
   if (!headers) throw new Error('Tabel "' + name + '" tidak dikenal.');
   var db = getDb();
   var sheet = db.getSheetByName(name);
-  if (sheet) return sheet;
-  sheet = db.insertSheet(name);
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length)
+  if (!sheet) sheet = db.insertSheet(name);
+
+  var current = sheet.getLastColumn() > 0
+    ? getHeaders(sheet).map(function (header) { return String(header || '').trim(); })
+    : [];
+  if (!current.some(function (header) { return !!header; })) current = [];
+
+  var missing = headers.filter(function (header) { return current.indexOf(header) === -1; });
+  if (!missing.length) return sheet;
+
+  var startCol = current.length ? Math.max(sheet.getLastColumn(), 1) + 1 : 1;
+  var toWrite = current.length ? missing : headers;
+  sheet.getRange(1, startCol, 1, toWrite.length).setValues([toWrite]);
+  var totalCols = Math.max(sheet.getLastColumn(), startCol + toWrite.length - 1);
+  sheet.getRange(1, 1, 1, totalCols)
     .setFontWeight('bold')
     .setBackground('#FDE8D6')
     .setFontColor('#4B2F21');

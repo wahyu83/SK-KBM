@@ -7,6 +7,8 @@ function normalizeGuru(row) {
     guru_id: trimmed(row.guru_id),
     nip: trimmed(row.nip),
     nama: trimmed(row.nama),
+    jabatan: trimmed(row.jabatan),
+    pangkat_golongan: trimmed(row.pangkat_golongan),
     max_jam: numOr0(row.max_jam) || 24,
     aktif: normBool(row.aktif),
     _row: row._row
@@ -26,6 +28,7 @@ function generateGuruId() {
 
 function getGuruPageData() {
   requireRole(['ADMIN_KURIKULUM']);
+  ensureTable('Guru');
   return {
     guru: listGuru(),
     nextId: generateGuruId()
@@ -43,6 +46,8 @@ function saveGuru(payload) {
   var mode = payload.mode === 'edit' ? 'edit' : 'create';
   var nama = trimmed(payload.nama);
   var nip = trimmed(payload.nip);
+  var jabatan = trimmed(payload.jabatan);
+  var pangkatGolongan = trimmed(payload.pangkat_golongan);
   var guruId = trimmed(payload.guru_id).toUpperCase();
   var maxJam = Number(payload.max_jam);
   var aktif = payload.aktif !== false;
@@ -52,6 +57,7 @@ function saveGuru(payload) {
     throw new Error('Maksimal jam harus berupa angka bulat 1 sampai 60.');
   }
 
+  ensureTable('Guru');
   var gurus = readTable('Guru');
   var duplicate = gurus.filter(function (row) {
     return trimmed(row.guru_id).toUpperCase() === guruId;
@@ -65,6 +71,8 @@ function saveGuru(payload) {
       guru_id: guruId,
       nip: nip,
       nama: nama,
+      jabatan: jabatan,
+      pangkat_golongan: pangkatGolongan,
       max_jam: maxJam,
       aktif: aktif
     });
@@ -80,6 +88,8 @@ function saveGuru(payload) {
   updateRecord('Guru', existing._row, {
     nip: nip,
     nama: nama,
+    jabatan: jabatan,
+    pangkat_golongan: pangkatGolongan,
     max_jam: maxJam,
     aktif: aktif
   });
