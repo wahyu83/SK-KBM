@@ -201,38 +201,37 @@ function renderSkBlock(cell, block) {
     var first = cell.getChild(0);
     if (first.getType() === DocumentApp.ElementType.PARAGRAPH) {
       paragraph = first.asParagraph();
-      paragraph.setText('');
     }
   }
-  if (!paragraph) paragraph = cell.appendParagraph('');
+  if (!paragraph) paragraph = cell.appendParagraph();
 
   setCompactSpacing(paragraph);
   paragraph.appendText(block.nama_guru || '-').setBold(true);
 
-  paragraph = cell.appendParagraph('');
+  paragraph = cell.appendParagraph();
   setCompactSpacing(paragraph);
   paragraph.appendText('Jabatan: ').setBold(true);
   paragraph.appendText((block.jabatan || '-') + ' ');
   paragraph.appendText('Pangkat: ').setBold(true);
   paragraph.appendText(block.pangkat_golongan || '-');
 
-  paragraph = cell.appendParagraph('');
+  paragraph = cell.appendParagraph();
   setCompactSpacing(paragraph);
   paragraph.appendText('Tugas Tambahan: ').setBold(true);
   paragraph.appendText(block.tugas_tambahan_text || '-');
 
-  paragraph = cell.appendParagraph('');
+  paragraph = cell.appendParagraph();
   setCompactSpacing(paragraph);
   paragraph.appendText('Tugas Mengajar : ').setBold(true);
   paragraph.appendText('Beban Tugas Mengajar ' + formatJpNumber(block.total_jp_mengajar) + 'JP');
 
   block.rows.forEach(function (item) {
-    var line = cell.appendParagraph('');
+    var line = cell.appendParagraph();
     setCompactSpacing(line);
-    line.appendText(item.mapel + ' – ' + item.kelas + ' – ' + formatJpNumber(item.jp) + 'JP');
+    line.appendText((item.mapel || '-') + ' – ' + (item.kelas || '-') + ' – ' + formatJpNumber(item.jp) + 'JP');
   });
 
-  var total = cell.appendParagraph('');
+  var total = cell.appendParagraph();
   setCompactSpacing(total);
   total.appendText('Beban Tugas Mengajar dan Tugas Tambahan: ' + formatJpNumber(block.total_jp) + 'JP').setBold(true);
 }
