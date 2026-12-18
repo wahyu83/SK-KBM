@@ -58,6 +58,31 @@
         </div>
       </div>
 
+      <? if (session.role === 'ADMIN_KURIKULUM') { ?>
+      <section class="panel mb-18" aria-labelledby="active-period-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="active-period-title">Periode aktif</h3>
+            <p class="panel-sub">Tahun ajaran dan semester ini dipakai sebagai pilihan default di semua halaman.</p>
+          </div>
+          <div class="filters">
+            <div class="field">
+              <label for="active-ta">Tahun ajaran aktif</label>
+              <select id="active-ta" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="active-semester">Semester aktif</label>
+              <select id="active-semester" class="select">
+                <option value="1">1 · Ganjil</option>
+                <option value="2">2 · Genap</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-active-period">Simpan periode aktif</button>
+          </div>
+        </div>
+      </section>
+      <? } ?>
+
       <div id="setup-alert" class="mb-18" hidden></div>
 
       <section class="stats" aria-label="Ringkasan periode">
@@ -145,7 +170,8 @@
         query: '',
         requestId: 0,
         ta: '',
-        sem: '1'
+        sem: '',
+        initialized: false
       };
 
       const STATUS = {
@@ -177,6 +203,9 @@
       const workloadBody = document.getElementById('workload-body');
       const workloadEmpty = document.getElementById('workload-empty');
       const workloadWrap = document.getElementById('workload-wrap');
+      const activeTaSelect = document.getElementById('active-ta');
+      const activeSemSelect = document.getElementById('active-semester');
+      const activePeriodButton = document.getElementById('btn-active-period');
 
       function skeletonStats() {
         ['stat-guru', 'stat-jp', 'stat-rows', 'stat-signed'].forEach(function (id) {
@@ -213,7 +242,16 @@
         }).join('');
         if (options.tahunAjaran.indexOf(currentTa) !== -1) taSelect.value = currentTa;
         else if (options.tahunAjaran.length) taSelect.value = options.tahunAjaran[0];
-        semSelect.value = state.sem;
+        semSelect.value = state.sem || options.defaultSemester || '1';
+      }
+
+      function renderActivePeriod(options, period) {
+        if (!activeTaSelect || !activeSemSelect || !period) return;
+        activeTaSelect.innerHTML = options.tahunAjaran.map(function (ta) {
+          return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
+        }).join('');
+        activeTaSelect.value = period.tahunAjaran;
+        activeSemSelect.value = period.semester;
       }
 
       function renderSetup(setup) {
@@ -339,8 +377,10 @@
 
       async function load() {
         const requestId = ++state.requestId;
-        state.ta = taSelect.value || state.ta;
-        state.sem = semSelect.value || state.sem;
+        if (state.initialized) {
+          state.ta = taSelect.value || state.ta;
+          state.sem = semSelect.value || state.sem;
+        }
 
         skeletonStats();
         skeletonWorkload();
@@ -357,7 +397,9 @@
           state.data = data;
           state.ta = data.period.tahunAjaran;
           state.sem = data.period.semester;
+          state.initialized = true;
           renderFilters(data.options);
+          renderActivePeriod(data.options, data.activePeriod);
           renderSetup(data.setup);
           renderStats(data.summary);
           renderWorkload();
@@ -387,6 +429,30 @@
         state.query = event.target.value.trim();
         renderWorkload();
       }, 180));
+
+      if (activePeriodButton) {
+        activePeriodButton.addEventListener('click', async function () {
+          setBusy(activePeriodButton, true, 'Menyimpan...');
+          try {
+            const result = await api('setActivePeriod', {
+              tahunAjaran: activeTaSelect.value,
+              semester: activeSemSelect.value
+            });
+            state.ta = result.period.tahunAjaran;
+            state.sem = result.period.semester;
+            if (taSelect.querySelector('option[value="' + result.period.tahunAjaran + '"]')) {
+              taSelect.value = result.period.tahunAjaran;
+            }
+            semSelect.value = result.period.semester;
+            toast(result.message);
+            await load();
+          } catch (error) {
+            toast(cleanError(error), 'danger');
+          } finally {
+            setBusy(activePeriodButton, false);
+          }
+        });
+      }
 
       load();
     })();

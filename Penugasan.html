@@ -100,11 +100,13 @@
           </div>
           <div class="field">
             <label for="pen-mapel">Mata pelajaran</label>
-            <input id="pen-mapel" name="mapel" class="input" placeholder="Contoh: Matematika" maxlength="80" required>
+            <select id="pen-mapel" name="mapel" class="select" required></select>
+            <input id="pen-mapel-baru" class="input" placeholder="Tulis mapel baru" maxlength="80" hidden>
           </div>
           <div class="field">
             <label for="pen-kelas">Kelas</label>
-            <input id="pen-kelas" name="kelas" class="input" placeholder="Contoh: X RPL 1" maxlength="60" required>
+            <select id="pen-kelas" name="kelas" class="select" required></select>
+            <input id="pen-kelas-baru" class="input" placeholder="Tulis kelas baru" maxlength="60" hidden>
           </div>
           <div class="field">
             <label for="pen-jp">Jumlah JP per minggu</label>
@@ -149,7 +151,7 @@
       const state = {
         rows: [],
         options: { guru: [], tahunAjaran: [], defaultTahunAjaran: '' },
-        filter: { tahunAjaran: '', semester: '1' },
+        filter: { tahunAjaran: '', semester: '' },
         query: '',
         editing: null,
         saving: false
@@ -166,8 +168,11 @@
       const taSelect = document.getElementById('pen-ta');
       const semSelect = document.getElementById('pen-semester');
       const guruSelect = document.getElementById('pen-guru');
-      const mapelInput = document.getElementById('pen-mapel');
-      const kelasInput = document.getElementById('pen-kelas');
+      const mapelSelect = document.getElementById('pen-mapel');
+      const kelasSelect = document.getElementById('pen-kelas');
+      const mapelBaru = document.getElementById('pen-mapel-baru');
+      const kelasBaru = document.getElementById('pen-kelas-baru');
+      const NEW_VALUE = '__new__';
       const jpInput = document.getElementById('pen-jp');
       const taField = document.getElementById('pen-ta-field');
       const semField = document.getElementById('pen-semester-field');
@@ -223,13 +228,51 @@
           '<div class="retry-row"><a class="btn btn-secondary btn-sm" href="' + escapeHtml(appPath('guru')) + '">Buka Data Guru</a></div></div></div>';
       }
 
+      function fillValueSelect(select, values, placeholder, newLabel, currentValue) {
+        const options = ['<option value="">' + escapeHtml(placeholder) + '</option>'];
+        values.forEach(function (value) {
+          options.push('<option value="' + escapeHtml(value) + '">' + escapeHtml(value) + '</option>');
+        });
+        if (currentValue && values.indexOf(currentValue) === -1) {
+          options.push('<option value="' + escapeHtml(currentValue) + '">' + escapeHtml(currentValue) + '</option>');
+        }
+        options.push('<option value="' + NEW_VALUE + '">+ ' + escapeHtml(newLabel) + '</option>');
+        select.innerHTML = options.join('');
+        select.value = currentValue || '';
+      }
+
+      function syncCustomInput(select, input) {
+        const isNew = select.value === NEW_VALUE;
+        input.hidden = !isNew;
+        if (isNew) {
+          input.value = '';
+          input.classList.remove('is-invalid');
+          input.focus();
+        }
+      }
+
+      function resolveValue(select, input) {
+        return select.value === NEW_VALUE ? input.value.trim() : select.value;
+      }
+
+      function renderFormOptions(currentMapel, currentKelas) {
+        const options = state.options;
+        fillValueSelect(mapelSelect, options.mapel || [], 'Pilih mapel', 'Tambah mapel baru', currentMapel || '');
+        fillValueSelect(kelasSelect, options.kelas || [], 'Pilih kelas', 'Tambah kelas baru', currentKelas || '');
+        [mapelBaru, kelasBaru].forEach(function (input) {
+          input.hidden = true;
+          input.value = '';
+          input.classList.remove('is-invalid');
+        });
+      }
+
       function renderFilters() {
         const options = state.options;
         taSelect.innerHTML = options.tahunAjaran.map(function (ta) {
           return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
         }).join('');
         taSelect.value = state.filter.tahunAjaran || options.defaultTahunAjaran;
-        semSelect.value = state.filter.semester;
+        semSelect.value = state.filter.semester || options.defaultSemester || '1';
 
         guruSelect.innerHTML = '<option value="">Pilih guru</option>' + options.guru.map(function (guru) {
           return '<option value="' + escapeHtml(guru.guru_id) + '">' + escapeHtml(guru.nama) + ' (' + escapeHtml(guru.guru_id) + ')</option>';
@@ -307,11 +350,12 @@
       function resetForm() {
         form.reset();
         clearFormError();
-        [guruSelect, mapelInput, kelasInput, jpInput, taField].forEach(function (input) {
+        [guruSelect, mapelSelect, kelasSelect, jpInput, taField].forEach(function (input) {
           input.classList.remove('is-invalid');
         });
+        renderFormOptions('', '');
         taField.value = state.filter.tahunAjaran || state.options.defaultTahunAjaran;
-        semField.value = state.filter.semester;
+        semField.value = state.filter.semester || state.options.defaultSemester || '1';
         jpInput.value = '2';
       }
 
@@ -337,8 +381,7 @@
         modalTitle.textContent = 'Ubah penugasan';
         saveButton.textContent = 'Simpan perubahan';
         guruSelect.value = row.guru_id;
-        mapelInput.value = row.mapel;
-        kelasInput.value = row.kelas;
+        renderFormOptions(row.mapel, row.kelas);
         jpInput.value = row.jp;
         taField.value = row.tahun_ajaran;
         semField.value = row.semester;
@@ -374,10 +417,14 @@
 
       function validate() {
         let valid = true;
+        const mapelValue = resolveValue(mapelSelect, mapelBaru);
+        const kelasValue = resolveValue(kelasSelect, kelasBaru);
+        const mapelTarget = mapelSelect.value === NEW_VALUE ? mapelBaru : mapelSelect;
+        const kelasTarget = kelasSelect.value === NEW_VALUE ? kelasBaru : kelasSelect;
         const checks = [
           { input: guruSelect, ok: !!guruSelect.value },
-          { input: mapelInput, ok: !!mapelInput.value.trim() },
-          { input: kelasInput, ok: !!kelasInput.value.trim() },
+          { input: mapelTarget, ok: !!mapelValue },
+          { input: kelasTarget, ok: !!kelasValue },
           { input: jpInput, ok: (function () {
             const jp = Number(jpInput.value);
             return isFinite(jp) && jp >= 1 && jp <= 40 && Math.floor(jp) === jp;
@@ -406,8 +453,8 @@
           mode: state.editing ? 'edit' : 'create',
           id: state.editing ? state.editing.id : '',
           guru_id: guruSelect.value,
-          mapel: mapelInput.value.trim(),
-          kelas: kelasInput.value.trim(),
+          mapel: resolveValue(mapelSelect, mapelBaru),
+          kelas: resolveValue(kelasSelect, kelasBaru),
           jp: Number(jpInput.value),
           tahun_ajaran: taField.value.trim(),
           semester: semField.value,
@@ -467,6 +514,13 @@
       addButton.addEventListener('click', openCreate);
       document.querySelectorAll('[data-close-modal]').forEach(function (button) {
         button.addEventListener('click', function () { closeModal('pen-modal'); });
+      });
+
+      mapelSelect.addEventListener('change', function () {
+        syncCustomInput(mapelSelect, mapelBaru);
+      });
+      kelasSelect.addEventListener('change', function () {
+        syncCustomInput(kelasSelect, kelasBaru);
       });
 
       taSelect.addEventListener('change', function () {

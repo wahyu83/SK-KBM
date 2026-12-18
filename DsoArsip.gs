@@ -32,15 +32,17 @@ function normalizeArsip(row) {
 }
 
 function buildArsipOptions() {
+  var activePeriod = getActivePeriod();
   var years = {};
-  years[currentAcademicYear()] = true;
+  years[activePeriod.tahunAjaran] = true;
   readTable('ArsipDSO').forEach(function (row) {
     var ta = trimmed(row.tahun_ajaran);
     if (ta) years[ta] = true;
   });
   return {
     tahunAjaran: Object.keys(years).sort().reverse(),
-    defaultTahunAjaran: currentAcademicYear(),
+    defaultTahunAjaran: activePeriod.tahunAjaran,
+    defaultSemester: activePeriod.semester,
     jenis: JENIS_SK,
     status: STATUS_ARSIP
   };

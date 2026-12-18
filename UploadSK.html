@@ -236,6 +236,7 @@
           return '<option value="' + escapeHtml(ta) + '"></option>';
         }).join('');
         taSelect.value = currentTa();
+        semSelect.value = options.defaultSemester || '1';
 
         jenisSelect.innerHTML = options.jenis.map(function (jenis) {
           return '<option value="' + escapeHtml(jenis) + '">' + escapeHtml(JENIS_LABELS[jenis] || jenis) + '</option>';

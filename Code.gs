@@ -54,7 +54,9 @@ var DEFAULT_SETTINGS = {
   FOLDER_ARSIP_ID: '',
   HASH_MODE: 'TRUE',
   PASSWORD_DEFAULT: 'admin123',
-  PASSWORD_SALT: 'sk-kbm-smk'
+  PASSWORD_SALT: 'sk-kbm-smk',
+  TAHUN_AJARAN_AKTIF: '',
+  SEMESTER_AKTIF: '1'
 };
 
 var JENIS_SK = ['SK_KBM', 'SK_TUGAS_TAMBAHAN', 'LAINNYA'];
@@ -355,6 +357,42 @@ function saveSetting(key, value) {
     appendRecord('Pengaturan', { key: key, value: value });
   }
   __settingsCache = null;
+}
+
+function getActivePeriod() {
+  var ta = getSetting('TAHUN_AJARAN_AKTIF');
+  var semester = normalizeSemester(getSetting('SEMESTER_AKTIF') || '1');
+  if (!/^\d{4}\/\d{4}$/.test(ta)) {
+    ta = currentAcademicYear();
+  } else {
+    var parts = ta.split('/');
+    if (Number(parts[1]) !== Number(parts[0]) + 1) ta = currentAcademicYear();
+  }
+  return { tahunAjaran: ta, semester: semester };
+}
+
+function setActivePeriod(payload) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  payload = payload || {};
+  var ta = trimmed(payload.tahunAjaran);
+  var semester = normalizeSemester(payload.semester);
+
+  if (!/^\d{4}\/\d{4}$/.test(ta)) {
+    throw new Error('Tahun ajaran harus berformat 2026/2027.');
+  }
+  var parts = ta.split('/');
+  if (Number(parts[1]) !== Number(parts[0]) + 1) {
+    throw new Error('Tahun ajaran tidak valid. Contoh yang benar: 2026/2027.');
+  }
+
+  saveSetting('TAHUN_AJARAN_AKTIF', ta);
+  saveSetting('SEMESTER_AKTIF', semester);
+  logAktivitas(session.email, 'UBAH_PERIODE_AKTIF', ta + ' semester ' + semester);
+  return {
+    ok: true,
+    message: 'Periode aktif diubah ke ' + ta + ' semester ' + semester + '.',
+    period: { tahunAjaran: ta, semester: semester }
+  };
 }
 
 /* ------------------------------------------------------------------ */

@@ -57,8 +57,9 @@ function buildSkPreview(tahunAjaran, semester) {
 function getSkPageData() {
   requireRole(['ADMIN_KURIKULUM']);
   var options = buildPenugasanOptions();
-  var ta = options.defaultTahunAjaran;
-  var semester = '1';
+  var activePeriod = getActivePeriod();
+  var ta = activePeriod.tahunAjaran;
+  var semester = activePeriod.semester;
 
   return {
     options: options,
@@ -74,7 +75,7 @@ function getSkPreview(payload) {
   payload = payload || {};
   var options = buildPenugasanOptions();
   var ta = trimmed(payload.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = normalizeSemester(payload.semester);
+  var semester = trimmed(payload.semester) ? normalizeSemester(payload.semester) : options.defaultSemester;
   return {
     preview: buildSkPreview(ta, semester),
     settingsReady: buildSettingsReady()

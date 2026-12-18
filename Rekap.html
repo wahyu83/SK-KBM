@@ -164,7 +164,8 @@
         data: null,
         requestId: 0,
         ta: '',
-        sem: '1',
+        sem: '',
+        initialized: false,
         exporting: false
       };
 
@@ -232,7 +233,7 @@
         }).join('');
         if (options.tahunAjaran.indexOf(currentTa) !== -1) taSelect.value = currentTa;
         else if (options.tahunAjaran.length) taSelect.value = options.tahunAjaran[0];
-        semSelect.value = state.sem;
+        semSelect.value = state.sem || options.defaultSemester || '1';
       }
 
       function renderSummary(summary) {
@@ -351,8 +352,10 @@
 
       async function load() {
         const requestId = ++state.requestId;
-        state.ta = taSelect.value || state.ta;
-        state.sem = semSelect.value || state.sem;
+        if (state.initialized) {
+          state.ta = taSelect.value || state.ta;
+          state.sem = semSelect.value || state.sem;
+        }
         loadAlert.hidden = true;
         loadAlert.innerHTML = '';
         renderLoading();
@@ -369,6 +372,7 @@
           state.data = data;
           state.ta = data.period.tahunAjaran;
           state.sem = data.period.semester;
+          state.initialized = true;
           renderFilters(data.options);
           renderSummary(data.summary);
           renderKelas(data.perKelas || []);

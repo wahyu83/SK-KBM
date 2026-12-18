@@ -38,11 +38,18 @@ function buildPenugasanOptions() {
     })
     .sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id'); });
 
+  var activePeriod = getActivePeriod();
   var years = {};
-  years[currentAcademicYear()] = true;
+  years[activePeriod.tahunAjaran] = true;
+  var mapelSet = {};
+  var kelasSet = {};
   readTable('Penugasan').forEach(function (row) {
     var ta = trimmed(row.tahun_ajaran);
     if (ta) years[ta] = true;
+    var mapel = trimmed(row.mapel);
+    if (mapel) mapelSet[mapel] = true;
+    var kelas = trimmed(row.kelas);
+    if (kelas) kelasSet[kelas] = true;
   });
 
   var tahunAjaran = Object.keys(years).sort().reverse();
@@ -50,8 +57,11 @@ function buildPenugasanOptions() {
   return {
     guru: gurus,
     tahunAjaran: tahunAjaran,
-    defaultTahunAjaran: currentAcademicYear(),
-    semester: ['1', '2']
+    defaultTahunAjaran: activePeriod.tahunAjaran,
+    defaultSemester: activePeriod.semester,
+    semester: ['1', '2'],
+    mapel: Object.keys(mapelSet).sort(function (a, b) { return a.localeCompare(b, 'id'); }),
+    kelas: Object.keys(kelasSet).sort(function (a, b) { return a.localeCompare(b, 'id'); })
   };
 }
 
@@ -95,13 +105,14 @@ function getPenugasanPageData(filter) {
   filter = filter || {};
   var options = buildPenugasanOptions();
   var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = normalizeSemester(filter.semester);
+  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
   var rows = listPenugasan({ tahunAjaran: tahunAjaran, semester: semester, query: filter.query });
 
   return {
     rows: rows,
     options: options,
     filter: { tahunAjaran: tahunAjaran, semester: semester, query: trimmed(filter.query) },
+    activePeriod: getActivePeriod(),
     totals: {
       baris: rows.length,
       jp: rows.reduce(function (sum, row) { return sum + row.jp; }, 0)
@@ -260,7 +271,7 @@ function getDashboardData(filter) {
 
   var options = buildPenugasanOptions();
   var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = normalizeSemester(filter.semester);
+  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
   var rows = readPenugasanRows(tahunAjaran, semester);
   var beban = buildBebanKerja(tahunAjaran, semester);
 
@@ -282,6 +293,7 @@ function getDashboardData(filter) {
 
   return {
     period: { tahunAjaran: tahunAjaran, semester: semester },
+    activePeriod: getActivePeriod(),
     options: options,
     summary: {
       guruAktif: activeGuru.length,
@@ -352,10 +364,18 @@ function getPortalData(filter) {
     var wantedTa = trimmed(filter.tahunAjaran);
     var wantedSem = normalizeSemester(filter.semester);
     active = { tahunAjaran: wantedTa, semester: wantedSem };
-  } else if (periods.length) {
-    active = periods[0];
   } else {
-    active = { tahunAjaran: currentAcademicYear(), semester: '1' };
+    var activePeriod = getActivePeriod();
+    var hasActivePeriod = periods.some(function (period) {
+      return period.tahunAjaran === activePeriod.tahunAjaran && period.semester === activePeriod.semester;
+    });
+    if (hasActivePeriod) {
+      active = activePeriod;
+    } else if (periods.length) {
+      active = periods[0];
+    } else {
+      active = activePeriod;
+    }
   }
 
   var assignments = readPenugasanRows(active.tahunAjaran, active.semester).filter(function (row) {

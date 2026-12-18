@@ -170,11 +170,14 @@
       }
 
       function populateFilters(options) {
-        const currentTa = taSelect.value;
+        const currentTa = taSelect.value || options.defaultTahunAjaran || '';
         taSelect.innerHTML = '<option value="">Semua tahun</option>' + options.tahunAjaran.map(function (ta) {
           return '<option value="' + escapeHtml(ta) + '">' + escapeHtml(ta) + '</option>';
         }).join('');
-        taSelect.value = currentTa || '';
+        taSelect.value = currentTa;
+        if (!semSelect.value) {
+          semSelect.value = options.defaultSemester || '';
+        }
 
         const currentJenis = jenisSelect.value;
         jenisSelect.innerHTML = '<option value="">Semua jenis</option>' + options.jenis.map(function (jenis) {
@@ -294,6 +297,10 @@
           if (!state.initialized) {
             populateFilters(data.options);
             state.initialized = true;
+            if (taSelect.value || semSelect.value) {
+              load();
+              return;
+            }
           }
           render();
         } catch (error) {

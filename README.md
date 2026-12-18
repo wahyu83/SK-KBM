@@ -64,6 +64,8 @@ Segera masuk dan ubah password melalui halaman **Ubah Password**.
 | `HASH_MODE` | `TRUE` | `TRUE` = hash SHA-256, `FALSE` = plaintext |
 | `PASSWORD_DEFAULT` | `admin123` | Password awal akun baru |
 | `PASSWORD_SALT` | `sk-kbm-smk` | Salt hash, jangan diubah setelah ada user |
+| `TAHUN_AJARAN_AKTIF` | `2026/2027` | Tahun ajaran default di semua halaman. Kosongkan untuk memakai tahun ajaran berjalan |
+| `SEMESTER_AKTIF` | `1` | Semester default (`1` Ganjil / `2` Genap). Bisa diubah lewat panel **Periode aktif** di Dashboard |
 
 ID folder/file diambil dari URL Google Drive, misalnya:
 `https://drive.google.com/drive/folders/1XyZ...` → ID-nya `1XyZ...`.
@@ -98,7 +100,9 @@ Generator menambahkan baris data setelah baris yang sudah ada. Sisakan hanya bar
 3. **Who has access**: `Anyone within <domain>` untuk Google Workspace sekolah.
 4. Deploy dan berikan URL `/exec` kepada pengguna.
 
-`appsscript.json` sudah diset `executeAs: USER_ACCESSING` dan `access: DOMAIN`. Bila sekolah memakai akun Google biasa (bukan Workspace), ubah `access` menjadi `ANYONE` saat deploy. Jangan memakai `ANYONE_ANONYMOUS` bila ingin session per pengguna tetap bekerja, karena session memakai `PropertiesService.getUserProperties()`.
+`appsscript.json` sudah diset `executeAs: USER_ACCESSING` dan `access: ANYONE`, sehingga siapa pun dengan akun Google dapat membuka Web App tanpa harus memakai akun domain sekolah. Bila ingin membatasi hanya ke domain sekolah, ubah `access` menjadi `DOMAIN` saat deploy. Jangan memakai `ANYONE_ANONYMOUS` bila ingin session per pengguna tetap bekerja, karena session memakai `PropertiesService.getUserProperties()`.
+
+Karena `executeAs: USER_ACCESSING`, setiap pengguna Web App harus diberi akses ke spreadsheet database (minimal Editor bila perlu menulis data). Jangan bagikan spreadsheet ke publik kecuali memang diperlukan.
 
 **Penting untuk unduhan:** PDF dibuat di Drive akun yang menjalankan generate/upload. Agar Kepala Sekolah, TU, dan Guru dapat membuka tautan unduhan, bagikan folder `FOLDER_OUTPUT_ID` dan `FOLDER_ARSIP_ID` ke pengguna terkait (misalnya seluruh domain sekolah dengan akses Viewer), atau gunakan folder bersama yang sudah di-share.
 

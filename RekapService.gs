@@ -135,7 +135,7 @@ function getRekapPageData(filter) {
 
   var options = buildPenugasanOptions();
   var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = normalizeSemester(filter.semester);
+  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
   var data = buildRekapData(tahunAjaran, semester);
 
   data.options = options;
@@ -279,7 +279,7 @@ function exportRekapPdf(filter) {
 
   var options = buildPenugasanOptions();
   var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = normalizeSemester(filter.semester);
+  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
   var data = buildRekapData(tahunAjaran, semester);
 
   if (!data.summary.totalBaris) {
