@@ -53,7 +53,9 @@ Password : admin123
 
 Segera masuk dan ubah password melalui halaman **Ubah Password**.
 
-## 2. Mengisi Sheet Pengaturan
+## 2. Mengisi Pengaturan
+
+Semua key di bawah dapat diubah lewat menu **Pengaturan** di Web App (Admin Kurikulum) atau langsung di Sheet `Pengaturan`.
 
 | Key | Contoh nilai | Keterangan |
 |---|---|---|
@@ -131,7 +133,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
-5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF masuk folder output dan Sheet `ArsipDSO` dengan status `DRAFT`.
+5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF berisi blok penugasan per guru (urut `guru_id`), masuk folder output, dan dicatat di Sheet `ArsipDSO` dengan status `DRAFT`.
 6. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO.
 7. **TU** mencetak fisik, meminta tanda tangan, scan menjadi PDF, lalu mengunggahnya di halaman Upload SK. Status berubah menjadi `SIGNED`.
 8. **Guru** mengunduh SK final dari Portal Guru.
@@ -149,7 +151,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 | `Sheet "..." belum ada` | Jalankan **SK-KBM → Inisialisasi Database**. |
 | `TEMPLATE_DOCS_ID belum diisi` | Isi Sheet `Pengaturan` dengan ID Google Docs template. |
 | `Template Docs tidak ditemukan` | Pastikan akun pemilik deployment punya akses ke file template. |
-| `Tabel pada template minimal harus memiliki 6 kolom` | Perbaiki tabel template sesuai urutan kolom. |
+| `Template Docs tidak memiliki tabel untuk daftar guru` | Tambahkan satu tabel di body template Docs sebagai area daftar guru. |
 | `Nomor SK ini sudah memiliki arsip SIGNED` | Gunakan nomor lain atau unggah ulang versi bertanda tangan lewat Upload SK. |
 | `File harus berformat PDF` / `maksimal 10 MB` | Validasi file dilakukan di server; kompres/scan ulang file. |
 | Sesi berakhir terus | Pastikan deployment memakai `User accessing`, bukan anonymous. |
