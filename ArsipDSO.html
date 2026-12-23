@@ -44,6 +44,17 @@
       font-size: 0.7rem;
       color: var(--muted);
     }
+    .select-col {
+      width: 42px;
+      padding-right: 0 !important;
+      text-align: center !important;
+    }
+    .select-col input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary-strong);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body class="app" data-page="arsip">
@@ -57,6 +68,10 @@
           <p class="sub">Cari SK berdasarkan periode, jenis, nomor, atau status. Versi bertanda tangan selalu diutamakan saat mengunduh.</p>
         </div>
         <div class="page-actions">
+          <button type="button" class="btn btn-danger-soft" id="btn-delete-arsip-massal" hidden disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            <span id="delete-arsip-label">Hapus terpilih</span>
+          </button>
           <a class="btn btn-secondary" href="<?= pageUrl('cetak') ?>" id="link-cetak" hidden>Cetak SK baru</a>
           <a class="btn btn-primary" href="<?= pageUrl('upload') ?>" id="link-upload" hidden>Upload SK</a>
         </div>
@@ -102,6 +117,7 @@
           <table class="data arsip-table">
             <thead>
               <tr>
+                <th scope="col" class="select-col" id="arsip-select-head" hidden><input type="checkbox" id="arsip-select-all" aria-label="Pilih semua arsip" disabled></th>
                 <th scope="col">Nomor SK</th>
                 <th scope="col">Periode</th>
                 <th scope="col">Tanggal</th>
@@ -130,6 +146,8 @@
       const state = {
         data: null,
         canApprove: false,
+        canDelete: false,
+        selected: {},
         requestId: 0,
         initialized: false,
         query: ''
@@ -155,6 +173,10 @@
       const semSelect = document.getElementById('arsip-semester');
       const jenisSelect = document.getElementById('arsip-jenis');
       const statusSelect = document.getElementById('arsip-status');
+      const deleteSelectedButton = document.getElementById('btn-delete-arsip-massal');
+      const deleteSelectedLabel = document.getElementById('delete-arsip-label');
+      const selectAllCheckbox = document.getElementById('arsip-select-all');
+      const selectHead = document.getElementById('arsip-select-head');
 
       const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
       const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -196,9 +218,15 @@
         tableWrap.hidden = false;
         emptyBox.hidden = true;
         noteBox.hidden = true;
+        state.selected = {};
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.indeterminate = false;
+        selectAllCheckbox.disabled = true;
+        deleteSelectedButton.disabled = true;
+        deleteSelectedLabel.textContent = 'Hapus terpilih';
         let html = '';
         for (let i = 0; i < 5; i++) {
-          html += '<tr><td><div class="skeleton skeleton-line" style="width:150px;"></div></td>' +
+          html += '<tr><td class="select-col"></td><td><div class="skeleton skeleton-line" style="width:150px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:96px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:80px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:70px;"></div></td>' +
@@ -221,9 +249,49 @@
         return '<div class="file-links">' + links.join('') + '</div>';
       }
 
+      function displayedIds() {
+        if (!state.data) return [];
+        return state.data.rows.map(function (row) { return row.id; });
+      }
+
+      function selectedCount() {
+        return Object.keys(state.selected).length;
+      }
+
+      function pruneSelection() {
+        const visible = displayedIds();
+        Object.keys(state.selected).forEach(function (id) {
+          if (visible.indexOf(id) === -1) delete state.selected[id];
+        });
+      }
+
+      function updateSelectionUi() {
+        const canDelete = !!state.canDelete;
+        deleteSelectedButton.hidden = !canDelete;
+        selectHead.hidden = !canDelete;
+        if (!canDelete) {
+          state.selected = {};
+          deleteSelectedButton.disabled = true;
+          deleteSelectedLabel.textContent = 'Hapus terpilih';
+          selectAllCheckbox.checked = false;
+          selectAllCheckbox.indeterminate = false;
+          selectAllCheckbox.disabled = true;
+          return;
+        }
+        const visible = displayedIds();
+        const count = selectedCount();
+        selectAllCheckbox.disabled = visible.length === 0;
+        selectAllCheckbox.checked = visible.length > 0 && count === visible.length;
+        selectAllCheckbox.indeterminate = count > 0 && count < visible.length;
+        deleteSelectedButton.disabled = count === 0;
+        deleteSelectedLabel.textContent = count ? 'Hapus terpilih (' + count + ')' : 'Hapus terpilih';
+      }
+
       function render() {
         const data = state.data;
         if (!data) return;
+        const canDelete = !!data.canDelete;
+        pruneSelection();
 
         document.getElementById('arsip-sub').textContent =
           data.total + ' arsip ditemukan' + (data.truncated ? ' · menampilkan ' + data.rows.length + ' terbaru' : '');
@@ -255,6 +323,7 @@
             '</div>';
           const reset = document.getElementById('reset-filter');
           if (reset) reset.addEventListener('click', resetFilters);
+          updateSelectionUi();
           return;
         }
 
@@ -274,6 +343,11 @@
             : '<span class="cell-muted">—</span>';
 
           return '<tr>' +
+            (canDelete
+              ? '<td class="select-col"><input type="checkbox" class="row-select" data-id="' + escapeHtml(row.id) + '"' +
+                (state.selected[row.id] ? ' checked' : '') +
+                ' aria-label="Pilih arsip ' + escapeHtml(row.nomor_sk || row.id) + '"></td>'
+              : '') +
             '<td><span class="cell-strong">' + escapeHtml(row.nomor_sk || 'Tanpa nomor') + '</span>' +
             '<span class="row-sub">' + escapeHtml(JENIS_LABELS[row.jenis] || row.jenis) + '</span></td>' +
             '<td class="cell-nowrap">' + periode + '</td>' +
@@ -284,6 +358,7 @@
             '<td><div class="table-actions">' + approve + '</div></td>' +
             '</tr>';
         }).join('');
+        updateSelectionUi();
       }
 
       async function load() {
@@ -294,6 +369,7 @@
           if (requestId !== state.requestId) return;
           state.data = data;
           state.canApprove = data.canApprove;
+          state.canDelete = !!data.canDelete;
           if (!state.initialized) {
             populateFilters(data.options);
             state.initialized = true;
@@ -344,6 +420,48 @@
             await load();
           } catch (error) {
             toast(cleanError(error), 'danger');
+          }
+        });
+      });
+
+      tbody.addEventListener('change', function (event) {
+        const checkbox = event.target.closest('.row-select');
+        if (!checkbox) return;
+        const id = checkbox.getAttribute('data-id');
+        if (checkbox.checked) state.selected[id] = true;
+        else delete state.selected[id];
+        updateSelectionUi();
+      });
+
+      selectAllCheckbox.addEventListener('change', function () {
+        const checked = selectAllCheckbox.checked;
+        state.selected = {};
+        $$('#arsip-body .row-select').forEach(function (checkbox) {
+          checkbox.checked = checked;
+          if (checked) state.selected[checkbox.getAttribute('data-id')] = true;
+        });
+        updateSelectionUi();
+      });
+
+      deleteSelectedButton.addEventListener('click', function () {
+        const ids = Object.keys(state.selected);
+        if (!ids.length) return;
+        confirmDialog({
+          title: 'Hapus ' + ids.length + ' arsip?',
+          message: 'Baris arsip yang dipilih akan dihapus dari Sheet ArsipDSO. File PDF di Drive tidak ikut dihapus.',
+          confirmLabel: 'Hapus terpilih',
+          tone: 'danger'
+        }).then(async function (confirmed) {
+          if (!confirmed) return;
+          deleteSelectedButton.disabled = true;
+          try {
+            const result = await api('deleteArsipMassal', ids);
+            state.selected = {};
+            toast(result.message || 'Arsip dihapus.');
+            await load();
+          } catch (error) {
+            toast(cleanError(error), 'danger');
+            updateSelectionUi();
           }
         });
       });

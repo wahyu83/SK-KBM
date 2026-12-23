@@ -136,7 +136,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
 5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF berisi blok penugasan per guru (urut `guru_id`), masuk folder output, dan dicatat di Sheet `ArsipDSO` dengan status `DRAFT`.
-6. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO.
+6. **Kepala Sekolah** menandai `APPROVED` dari halaman Arsip DSO. Admin Kurikulum dapat mencentang beberapa arsip lalu klik **Hapus terpilih** untuk menghapus baris metadata di Sheet `ArsipDSO` (file PDF di Drive tetap tersimpan).
 7. **TU** mencetak fisik, meminta tanda tangan, scan menjadi PDF, lalu mengunggahnya di halaman Upload SK. Status berubah menjadi `SIGNED`.
 8. **Guru** mengunduh SK final dari Portal Guru.
 

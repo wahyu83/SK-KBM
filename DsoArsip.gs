@@ -95,7 +95,8 @@ function getArsipPageData(filter) {
     truncated: result.truncated,
     limit: result.limit,
     options: buildArsipOptions(),
-    canApprove: session.role === 'ADMIN_KURIKULUM' || session.role === 'KEPALA_SEKOLAH'
+    canApprove: session.role === 'ADMIN_KURIKULUM' || session.role === 'KEPALA_SEKOLAH',
+    canDelete: session.role === 'ADMIN_KURIKULUM'
   };
 }
 
@@ -120,6 +121,47 @@ function updateStatusArsip(payload) {
   updateRecord('ArsipDSO', existing._row, { status: status });
   logAktivitas(session.email, status === 'APPROVED' ? 'APPROVE_SK' : 'KEMBALIKAN_DRAFT', trimmed(existing.nomor_sk));
   return { ok: true, message: status === 'APPROVED' ? 'SK ditandai APPROVED.' : 'SK dikembalikan ke DRAFT.' };
+}
+
+function deleteArsipMassal(ids) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  var targets = {};
+  var list = [];
+  if (Array.isArray(ids)) {
+    ids.forEach(function (item) {
+      var id = trimmed(item);
+      if (id && !targets[id]) {
+        targets[id] = true;
+        list.push(id);
+      }
+    });
+  }
+  if (!list.length) throw new Error('Pilih minimal satu arsip untuk dihapus.');
+
+  var matched = [];
+  readTable('ArsipDSO').forEach(function (row) {
+    if (targets[trimmed(row.id)]) matched.push(row);
+  });
+  if (!matched.length) throw new Error('Arsip yang dipilih tidak ditemukan.');
+
+  var rowNumbers = matched.map(function (row) { return row._row; }).sort(function (a, b) { return b - a; });
+  var sheet = getSheet('ArsipDSO');
+  var deleted = 0;
+  var index = 0;
+  while (index < rowNumbers.length) {
+    var end = rowNumbers[index];
+    var run = 1;
+    while (index + run < rowNumbers.length && rowNumbers[index + run] === end - run) run += 1;
+    sheet.deleteRows(end - run + 1, run);
+    deleted += run;
+    index += run;
+  }
+
+  var detail = matched.map(function (row) {
+    return trimmed(row.nomor_sk) || trimmed(row.id);
+  }).join('; ');
+  logAktivitas(session.email, 'HAPUS_ARSIP_MASSAL', deleted + ' arsip: ' + detail);
+  return { ok: true, message: deleted + ' arsip dihapus.', count: deleted };
 }
 
 /* ------------------------------------------------------------------ */
