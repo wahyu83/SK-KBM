@@ -2,55 +2,55 @@
  * Penugasan mengajar, beban kerja, dashboard, dan portal guru.
  */
 
-function buildGuruMap() {
+function buildGuruMap_() {
   var map = {};
-  readTable('Guru').forEach(function (row) {
-    var guru = normalizeGuru(row);
+  readTable_('Guru').forEach(function (row) {
+    var guru = normalizeGuru_(row);
     if (guru.guru_id) map[guru.guru_id.toUpperCase()] = guru;
   });
   return map;
 }
 
-function normalizePenugasan(row, guruMap) {
-  var guruId = trimmed(row.guru_id).toUpperCase();
+function normalizePenugasan_(row, guruMap) {
+  var guruId = trimmed_(row.guru_id).toUpperCase();
   var guru = guruMap ? guruMap[guruId] : null;
   return {
-    id: trimmed(row.id),
+    id: trimmed_(row.id),
     guru_id: guruId,
-    nama_guru: guru ? guru.nama : (trimmed(row.nama_guru) || 'Guru tidak ditemukan'),
-    mapel: trimmed(row.mapel),
-    kelas: trimmed(row.kelas),
-    jp: numOr0(row.jp),
-    tugas_tambahan: trimmed(row.tugas_tambahan),
-    tahun_ajaran: trimmed(row.tahun_ajaran),
-    semester: normalizeSemester(row.semester),
-    catatan: trimmed(row.catatan),
+    nama_guru: guru ? guru.nama : (trimmed_(row.nama_guru) || 'Guru tidak ditemukan'),
+    mapel: trimmed_(row.mapel),
+    kelas: trimmed_(row.kelas),
+    jp: numOr0_(row.jp),
+    tugas_tambahan: trimmed_(row.tugas_tambahan),
+    tahun_ajaran: trimmed_(row.tahun_ajaran),
+    semester: normalizeSemester_(row.semester),
+    catatan: trimmed_(row.catatan),
     _row: row._row
   };
 }
 
-function buildPenugasanOptions() {
-  var gurus = readTable('Guru')
-    .map(normalizeGuru)
+function buildPenugasanOptions_() {
+  var gurus = readTable_('Guru')
+    .map(normalizeGuru_)
     .filter(function (guru) { return guru.aktif; })
     .map(function (guru) {
       return { guru_id: guru.guru_id, nama: guru.nama, nip: guru.nip, max_jam: guru.max_jam };
     })
     .sort(function (a, b) { return a.nama.localeCompare(b.nama, 'id'); });
 
-  var activePeriod = getActivePeriod();
+  var activePeriod = getActivePeriod_();
   var years = {};
   years[activePeriod.tahunAjaran] = true;
   var mapelSet = {};
   var kelasSet = {};
-  getReferensiNames('mapel').forEach(function (nama) { mapelSet[nama] = true; });
-  getReferensiNames('kelas').forEach(function (nama) { kelasSet[nama] = true; });
-  readTable('Penugasan').forEach(function (row) {
-    var ta = trimmed(row.tahun_ajaran);
+  getReferensiNames_('mapel').forEach(function (nama) { mapelSet[nama] = true; });
+  getReferensiNames_('kelas').forEach(function (nama) { kelasSet[nama] = true; });
+  readTable_('Penugasan').forEach(function (row) {
+    var ta = trimmed_(row.tahun_ajaran);
     if (ta) years[ta] = true;
-    var mapel = trimmed(row.mapel);
+    var mapel = trimmed_(row.mapel);
     if (mapel) mapelSet[mapel] = true;
-    var kelas = trimmed(row.kelas);
+    var kelas = trimmed_(row.kelas);
     if (kelas) kelasSet[kelas] = true;
   });
 
@@ -67,13 +67,13 @@ function buildPenugasanOptions() {
   };
 }
 
-function readPenugasanRows(tahunAjaran, semester) {
-  var guruMap = buildGuruMap();
-  var ta = trimmed(tahunAjaran);
-  var sem = normalizeSemester(semester);
+function readPenugasanRows_(tahunAjaran, semester) {
+  var guruMap = buildGuruMap_();
+  var ta = trimmed_(tahunAjaran);
+  var sem = normalizeSemester_(semester);
 
-  return readTable('Penugasan')
-    .map(function (row) { return normalizePenugasan(row, guruMap); })
+  return readTable_('Penugasan')
+    .map(function (row) { return normalizePenugasan_(row, guruMap); })
     .filter(function (row) {
       if (ta && row.tahun_ajaran !== ta) return false;
       if (sem && row.semester !== sem) return false;
@@ -88,11 +88,11 @@ function readPenugasanRows(tahunAjaran, semester) {
     });
 }
 
-function listPenugasan(filter) {
-  requireRole(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
+function listPenugasan_(filter) {
+  requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
   filter = filter || {};
-  var rows = readPenugasanRows(filter.tahunAjaran, filter.semester);
-  var query = trimmed(filter.query).toLowerCase();
+  var rows = readPenugasanRows_(filter.tahunAjaran, filter.semester);
+  var query = trimmed_(filter.query).toLowerCase();
   if (query) {
     rows = rows.filter(function (row) {
       return [row.nama_guru, row.guru_id, row.mapel, row.kelas, row.tugas_tambahan, row.catatan]
@@ -103,18 +103,18 @@ function listPenugasan(filter) {
 }
 
 function getPenugasanPageData(filter) {
-  requireRole(['ADMIN_KURIKULUM']);
+  requireRole_(['ADMIN_KURIKULUM']);
   filter = filter || {};
-  var options = buildPenugasanOptions();
-  var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
-  var rows = listPenugasan({ tahunAjaran: tahunAjaran, semester: semester, query: filter.query });
+  var options = buildPenugasanOptions_();
+  var tahunAjaran = trimmed_(filter.tahunAjaran) || options.defaultTahunAjaran;
+  var semester = trimmed_(filter.semester) ? normalizeSemester_(filter.semester) : options.defaultSemester;
+  var rows = listPenugasan_({ tahunAjaran: tahunAjaran, semester: semester, query: filter.query });
 
   return {
     rows: rows,
     options: options,
-    filter: { tahunAjaran: tahunAjaran, semester: semester, query: trimmed(filter.query) },
-    activePeriod: getActivePeriod(),
+    filter: { tahunAjaran: tahunAjaran, semester: semester, query: trimmed_(filter.query) },
+    activePeriod: getActivePeriod_(),
     totals: {
       baris: rows.length,
       jp: rows.reduce(function (sum, row) { return sum + row.jp; }, 0)
@@ -126,18 +126,18 @@ function getPenugasanPageData(filter) {
  * Payload: { id, mode, guru_id, mapel, kelas, jp, tugas_tambahan, tahun_ajaran, semester, catatan }
  */
 function savePenugasan(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
 
   var mode = payload.mode === 'edit' ? 'edit' : 'create';
-  var guruId = trimmed(payload.guru_id).toUpperCase();
-  var mapel = trimmed(payload.mapel);
-  var kelas = trimmed(payload.kelas);
+  var guruId = trimmed_(payload.guru_id).toUpperCase();
+  var mapel = trimmed_(payload.mapel);
+  var kelas = trimmed_(payload.kelas);
   var jp = Number(payload.jp);
-  var tugasTambahan = trimmed(payload.tugas_tambahan);
-  var tahunAjaran = trimmed(payload.tahun_ajaran);
-  var semester = normalizeSemester(payload.semester);
-  var catatan = trimmed(payload.catatan);
+  var tugasTambahan = trimmed_(payload.tugas_tambahan);
+  var tahunAjaran = trimmed_(payload.tahun_ajaran);
+  var semester = normalizeSemester_(payload.semester);
+  var catatan = trimmed_(payload.catatan);
 
   if (!guruId) throw new Error('Pilih guru terlebih dahulu.');
   if (!mapel) throw new Error('Mata pelajaran wajib diisi.');
@@ -153,7 +153,7 @@ function savePenugasan(payload) {
     throw new Error('Tahun ajaran tidak valid. Contoh yang benar: 2026/2027.');
   }
 
-  var guruMap = buildGuruMap();
+  var guruMap = buildGuruMap_();
   var guru = guruMap[guruId];
   if (!guru) throw new Error('Guru tidak ditemukan di Sheet Guru.');
   if (!guru.aktif) throw new Error('Guru tersebut sedang tidak aktif.');
@@ -170,28 +170,28 @@ function savePenugasan(payload) {
     catatan: catatan
   };
 
-  ensureReferensiValue('mapel', mapel);
-  ensureReferensiValue('kelas', kelas);
+  ensureReferensiValue_('mapel', mapel);
+  ensureReferensiValue_('kelas', kelas);
 
-  var rows = readTable('Penugasan');
+  var rows = readTable_('Penugasan');
 
   if (mode === 'create') {
-    var id = nextIdFrom('PG', rows.map(function (row) { return trimmed(row.id); }), 4);
+    var id = nextIdFrom_('PG', rows.map(function (row) { return trimmed_(row.id); }), 4);
     record.id = id;
-    appendRecord('Penugasan', record);
-    logAktivitas(session.email, 'TAMBAH_PENUGASAN', guru.nama + ' · ' + mapel + ' · ' + kelas + ' · ' + jp + ' JP');
+    appendRecord_('Penugasan', record);
+    logAktivitas_(session.email, 'TAMBAH_PENUGASAN', guru.nama + ' · ' + mapel + ' · ' + kelas + ' · ' + jp + ' JP');
     return { ok: true, message: 'Penugasan ditambahkan.', id: id };
   }
 
-  var idTarget = trimmed(payload.id);
+  var idTarget = trimmed_(payload.id);
   var existing = null;
   rows.forEach(function (row) {
-    if (trimmed(row.id) === idTarget) existing = row;
+    if (trimmed_(row.id) === idTarget) existing = row;
   });
   if (!existing) throw new Error('Baris penugasan tidak ditemukan.');
 
-  updateRecord('Penugasan', existing._row, record);
-  logAktivitas(session.email, 'UBAH_PENUGASAN', guru.nama + ' · ' + mapel + ' · ' + kelas + ' · ' + jp + ' JP');
+  updateRecord_('Penugasan', existing._row, record);
+  logAktivitas_(session.email, 'UBAH_PENUGASAN', guru.nama + ' · ' + mapel + ' · ' + kelas + ' · ' + jp + ' JP');
   return { ok: true, message: 'Penugasan diperbarui.', id: idTarget };
 }
 
@@ -199,23 +199,23 @@ function savePenugasan(payload) {
  * Payload: { guru_id, mapel, kelas: [], jp, tugas_tambahan, tahun_ajaran, semester, catatan }
  */
 function savePenugasanMassal(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
 
-  var guruId = trimmed(payload.guru_id).toUpperCase();
-  var mapel = trimmed(payload.mapel);
+  var guruId = trimmed_(payload.guru_id).toUpperCase();
+  var mapel = trimmed_(payload.mapel);
   var kelasList = [];
   if (Array.isArray(payload.kelas)) {
     payload.kelas.forEach(function (item) {
-      var nama = trimmed(item);
+      var nama = trimmed_(item);
       if (nama && kelasList.indexOf(nama) === -1) kelasList.push(nama);
     });
   }
   var jp = Number(payload.jp);
-  var tugasTambahan = trimmed(payload.tugas_tambahan);
-  var tahunAjaran = trimmed(payload.tahun_ajaran);
-  var semester = normalizeSemester(payload.semester);
-  var catatan = trimmed(payload.catatan);
+  var tugasTambahan = trimmed_(payload.tugas_tambahan);
+  var tahunAjaran = trimmed_(payload.tahun_ajaran);
+  var semester = normalizeSemester_(payload.semester);
+  var catatan = trimmed_(payload.catatan);
 
   if (!guruId) throw new Error('Pilih guru terlebih dahulu.');
   if (!mapel) throw new Error('Mata pelajaran wajib diisi.');
@@ -231,24 +231,24 @@ function savePenugasanMassal(payload) {
     throw new Error('Tahun ajaran tidak valid. Contoh yang benar: 2026/2027.');
   }
 
-  var guruMap = buildGuruMap();
+  var guruMap = buildGuruMap_();
   var guru = guruMap[guruId];
   if (!guru) throw new Error('Guru tidak ditemukan di Sheet Guru.');
   if (!guru.aktif) throw new Error('Guru tersebut sedang tidak aktif.');
 
-  ensureReferensiValue('mapel', mapel);
+  ensureReferensiValue_('mapel', mapel);
   kelasList.forEach(function (kelas) {
-    ensureReferensiValue('kelas', kelas);
+    ensureReferensiValue_('kelas', kelas);
   });
 
-  var rows = readTable('Penugasan');
-  var ids = rows.map(function (row) { return trimmed(row.id); });
+  var rows = readTable_('Penugasan');
+  var ids = rows.map(function (row) { return trimmed_(row.id); });
   var createdIds = [];
 
   kelasList.forEach(function (kelas) {
-    var id = nextIdFrom('PG', ids, 4);
+    var id = nextIdFrom_('PG', ids, 4);
     ids.push(id);
-    appendRecord('Penugasan', {
+    appendRecord_('Penugasan', {
       id: id,
       guru_id: guru.guru_id,
       nama_guru: guru.nama,
@@ -263,7 +263,7 @@ function savePenugasanMassal(payload) {
     createdIds.push(id);
   });
 
-  logAktivitas(session.email, 'TAMBAH_PENUGASAN_MASSAL', guru.nama + ' · ' + mapel + ' · ' + kelasList.join(', ') + ' · ' + jp + ' JP');
+  logAktivitas_(session.email, 'TAMBAH_PENUGASAN_MASSAL', guru.nama + ' · ' + mapel + ' · ' + kelasList.join(', ') + ' · ' + jp + ' JP');
   return {
     ok: true,
     message: kelasList.length + ' penugasan ditambahkan.',
@@ -273,29 +273,29 @@ function savePenugasanMassal(payload) {
 }
 
 function deletePenugasan(id) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
-  var target = trimmed(id);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
+  var target = trimmed_(id);
   if (!target) throw new Error('ID penugasan tidak valid.');
 
-  var rows = readTable('Penugasan');
+  var rows = readTable_('Penugasan');
   var existing = null;
   rows.forEach(function (row) {
-    if (trimmed(row.id) === target) existing = row;
+    if (trimmed_(row.id) === target) existing = row;
   });
   if (!existing) throw new Error('Baris penugasan tidak ditemukan.');
 
-  deleteRecord('Penugasan', existing._row);
-  logAktivitas(session.email, 'HAPUS_PENUGASAN', trimmed(existing.nama_guru) + ' · ' + trimmed(existing.mapel) + ' · ' + trimmed(existing.kelas));
+  deleteRecord_('Penugasan', existing._row);
+  logAktivitas_(session.email, 'HAPUS_PENUGASAN', trimmed_(existing.nama_guru) + ' · ' + trimmed_(existing.mapel) + ' · ' + trimmed_(existing.kelas));
   return { ok: true, message: 'Baris penugasan dihapus.' };
 }
 
 function deletePenugasanMassal(ids) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   var targets = {};
   var list = [];
   if (Array.isArray(ids)) {
     ids.forEach(function (item) {
-      var id = trimmed(item);
+      var id = trimmed_(item);
       if (id && !targets[id]) {
         targets[id] = true;
         list.push(id);
@@ -305,13 +305,13 @@ function deletePenugasanMassal(ids) {
   if (!list.length) throw new Error('Pilih minimal satu baris penugasan untuk dihapus.');
 
   var matched = [];
-  readTable('Penugasan').forEach(function (row) {
-    if (targets[trimmed(row.id)]) matched.push(row);
+  readTable_('Penugasan').forEach(function (row) {
+    if (targets[trimmed_(row.id)]) matched.push(row);
   });
   if (!matched.length) throw new Error('Baris penugasan yang dipilih tidak ditemukan.');
 
   var rowNumbers = matched.map(function (row) { return row._row; }).sort(function (a, b) { return b - a; });
-  var sheet = getSheet('Penugasan');
+  var sheet = getSheet_('Penugasan');
   var deleted = 0;
   var index = 0;
   while (index < rowNumbers.length) {
@@ -324,9 +324,9 @@ function deletePenugasanMassal(ids) {
   }
 
   var detail = matched.map(function (row) {
-    return trimmed(row.nama_guru) + ' · ' + trimmed(row.mapel) + ' · ' + trimmed(row.kelas);
+    return trimmed_(row.nama_guru) + ' · ' + trimmed_(row.mapel) + ' · ' + trimmed_(row.kelas);
   }).join('; ');
-  logAktivitas(session.email, 'HAPUS_PENUGASAN_MASSAL', deleted + ' baris: ' + detail);
+  logAktivitas_(session.email, 'HAPUS_PENUGASAN_MASSAL', deleted + ' baris: ' + detail);
   return { ok: true, message: deleted + ' penugasan dihapus.', count: deleted };
 }
 
@@ -334,8 +334,8 @@ function deletePenugasanMassal(ids) {
 /* Beban kerja                                                        */
 /* ------------------------------------------------------------------ */
 
-function buildBebanKerja(tahunAjaran, semester) {
-  var rows = readPenugasanRows(tahunAjaran, semester);
+function buildBebanKerja_(tahunAjaran, semester) {
+  var rows = readPenugasanRows_(tahunAjaran, semester);
   var aggregate = {};
 
   rows.forEach(function (row) {
@@ -351,11 +351,11 @@ function buildBebanKerja(tahunAjaran, semester) {
     }
     aggregate[key].baris += 1;
     aggregate[key].jp_mengajar += row.jp;
-    aggregate[key].jp_tambahan += parseJpTambahan(row.tugas_tambahan);
+    aggregate[key].jp_tambahan += parseJpTambahan_(row.tugas_tambahan);
     aggregate[key].nama = row.nama_guru;
   });
 
-  var guruMap = buildGuruMap();
+  var guruMap = buildGuruMap_();
   var result = [];
 
   Object.keys(aggregate).forEach(function (key) {
@@ -389,26 +389,26 @@ function buildBebanKerja(tahunAjaran, semester) {
 /* ------------------------------------------------------------------ */
 
 function getDashboardData(filter) {
-  var session = requireRole(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
+  var session = requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
   filter = filter || {};
 
-  var options = buildPenugasanOptions();
-  var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
-  var rows = readPenugasanRows(tahunAjaran, semester);
-  var beban = buildBebanKerja(tahunAjaran, semester);
+  var options = buildPenugasanOptions_();
+  var tahunAjaran = trimmed_(filter.tahunAjaran) || options.defaultTahunAjaran;
+  var semester = trimmed_(filter.semester) ? normalizeSemester_(filter.semester) : options.defaultSemester;
+  var rows = readPenugasanRows_(tahunAjaran, semester);
+  var beban = buildBebanKerja_(tahunAjaran, semester);
 
   var totalJp = rows.reduce(function (sum, row) { return sum + row.jp; }, 0);
-  var totalTambahan = rows.reduce(function (sum, row) { return sum + parseJpTambahan(row.tugas_tambahan); }, 0);
+  var totalTambahan = rows.reduce(function (sum, row) { return sum + parseJpTambahan_(row.tugas_tambahan); }, 0);
   var guruMengajar = beban.length;
-  var activeGuru = readTable('Guru').map(normalizeGuru).filter(function (guru) { return guru.aktif; });
+  var activeGuru = readTable_('Guru').map(normalizeGuru_).filter(function (guru) { return guru.aktif; });
 
-  var arsipPeriod = readTable('ArsipDSO').filter(function (row) {
-    return trimmed(row.tahun_ajaran) === tahunAjaran && normalizeSemester(row.semester) === semester;
+  var arsipPeriod = readTable_('ArsipDSO').filter(function (row) {
+    return trimmed_(row.tahun_ajaran) === tahunAjaran && normalizeSemester_(row.semester) === semester;
   });
   var skCounts = { draft: 0, approved: 0, signed: 0 };
   arsipPeriod.forEach(function (row) {
-    var status = trimmed(row.status).toUpperCase();
+    var status = trimmed_(row.status).toUpperCase();
     if (status === 'DRAFT') skCounts.draft += 1;
     if (status === 'APPROVED') skCounts.approved += 1;
     if (status === 'SIGNED') skCounts.signed += 1;
@@ -416,7 +416,7 @@ function getDashboardData(filter) {
 
   return {
     period: { tahunAjaran: tahunAjaran, semester: semester },
-    activePeriod: getActivePeriod(),
+    activePeriod: getActivePeriod_(),
     options: options,
     summary: {
       guruAktif: activeGuru.length,
@@ -429,8 +429,8 @@ function getDashboardData(filter) {
       sk: skCounts
     },
     beban: beban,
-    activity: readRecentLogs(8),
-    setup: getSetupStatus(),
+    activity: readRecentLogs_(8),
+    setup: getSetupStatus_(),
     generatedAt: new Date().toISOString(),
     role: session.role
   };
@@ -440,12 +440,12 @@ function getDashboardData(filter) {
 /* Portal Guru                                                        */
 /* ------------------------------------------------------------------ */
 
-function buildGuruPeriods(guruId) {
+function buildGuruPeriods_(guruId) {
   var periods = {};
-  readTable('Penugasan').forEach(function (row) {
-    if (trimmed(row.guru_id).toUpperCase() !== guruId) return;
-    var ta = trimmed(row.tahun_ajaran);
-    var sem = normalizeSemester(row.semester);
+  readTable_('Penugasan').forEach(function (row) {
+    if (trimmed_(row.guru_id).toUpperCase() !== guruId) return;
+    var ta = trimmed_(row.tahun_ajaran);
+    var sem = normalizeSemester_(row.semester);
     if (!ta) return;
     periods[ta + '|' + sem] = { tahunAjaran: ta, semester: sem };
   });
@@ -459,10 +459,10 @@ function buildGuruPeriods(guruId) {
 }
 
 function getPortalData(filter) {
-  var session = requireRole(['GURU']);
+  var session = requireRole_(['GURU']);
   filter = filter || {};
 
-  var guruId = trimmed(session.guruId).toUpperCase();
+  var guruId = trimmed_(session.guruId).toUpperCase();
   if (!guruId) {
     return {
       linked: false,
@@ -471,7 +471,7 @@ function getPortalData(filter) {
     };
   }
 
-  var guruMap = buildGuruMap();
+  var guruMap = buildGuruMap_();
   var guru = guruMap[guruId];
   if (!guru) {
     return {
@@ -481,14 +481,14 @@ function getPortalData(filter) {
     };
   }
 
-  var periods = buildGuruPeriods(guruId);
+  var periods = buildGuruPeriods_(guruId);
   var active = null;
-  if (trimmed(filter.tahunAjaran)) {
-    var wantedTa = trimmed(filter.tahunAjaran);
-    var wantedSem = normalizeSemester(filter.semester);
+  if (trimmed_(filter.tahunAjaran)) {
+    var wantedTa = trimmed_(filter.tahunAjaran);
+    var wantedSem = normalizeSemester_(filter.semester);
     active = { tahunAjaran: wantedTa, semester: wantedSem };
   } else {
-    var activePeriod = getActivePeriod();
+    var activePeriod = getActivePeriod_();
     var hasActivePeriod = periods.some(function (period) {
       return period.tahunAjaran === activePeriod.tahunAjaran && period.semester === activePeriod.semester;
     });
@@ -501,28 +501,28 @@ function getPortalData(filter) {
     }
   }
 
-  var assignments = readPenugasanRows(active.tahunAjaran, active.semester).filter(function (row) {
+  var assignments = readPenugasanRows_(active.tahunAjaran, active.semester).filter(function (row) {
     return row.guru_id === guruId;
   });
 
   var jpMengajar = assignments.reduce(function (sum, row) { return sum + row.jp; }, 0);
-  var jpTambahan = assignments.reduce(function (sum, row) { return sum + parseJpTambahan(row.tugas_tambahan); }, 0);
+  var jpTambahan = assignments.reduce(function (sum, row) { return sum + parseJpTambahan_(row.tugas_tambahan); }, 0);
   var total = jpMengajar + jpTambahan;
 
-  var skList = readTable('ArsipDSO').filter(function (row) {
-    return trimmed(row.tahun_ajaran) === active.tahunAjaran &&
-      normalizeSemester(row.semester) === active.semester &&
-      trimmed(row.status).toUpperCase() === 'SIGNED' &&
-      trimmed(row.signed_file_id);
+  var skList = readTable_('ArsipDSO').filter(function (row) {
+    return trimmed_(row.tahun_ajaran) === active.tahunAjaran &&
+      normalizeSemester_(row.semester) === active.semester &&
+      trimmed_(row.status).toUpperCase() === 'SIGNED' &&
+      trimmed_(row.signed_file_id);
   }).map(function (row) {
     return {
-      id: trimmed(row.id),
-      jenis: trimmed(row.jenis),
-      nomor_sk: trimmed(row.nomor_sk),
-      tanggal_sk: toDateIso(row.tanggal_sk),
-      signed_file_id: trimmed(row.signed_file_id),
-      viewUrl: driveViewUrl(trimmed(row.signed_file_id)),
-      downloadUrl: driveDownloadUrl(trimmed(row.signed_file_id))
+      id: trimmed_(row.id),
+      jenis: trimmed_(row.jenis),
+      nomor_sk: trimmed_(row.nomor_sk),
+      tanggal_sk: toDateIso_(row.tanggal_sk),
+      signed_file_id: trimmed_(row.signed_file_id),
+      viewUrl: driveViewUrl_(trimmed_(row.signed_file_id)),
+      downloadUrl: driveDownloadUrl_(trimmed_(row.signed_file_id))
     };
   });
 

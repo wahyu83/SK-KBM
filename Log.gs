@@ -2,9 +2,9 @@
  * Audit trail aktivitas aplikasi.
  */
 
-function logAktivitas(email, aksi, detail) {
+function logAktivitas_(email, aksi, detail) {
   try {
-    var db = getDb();
+    var db = getDb_();
     var sheet = db.getSheetByName('Log');
     if (!sheet) {
       sheet = db.insertSheet('Log');
@@ -15,20 +15,20 @@ function logAktivitas(email, aksi, detail) {
         .setFontColor('#4B2F21');
       sheet.setFrozenRows(1);
     }
-    sheet.appendRow([new Date(), trimmed(email), trimmed(aksi), trimmed(detail)]);
+    sheet.appendRow([new Date(), trimmed_(email), trimmed_(aksi), trimmed_(detail)]);
   } catch (err) {
     console.error('Gagal menulis log aktivitas: ' + (err && err.message ? err.message : err));
   }
 }
 
-function readRecentLogs(limit) {
+function readRecentLogs_(limit) {
   try {
-    var rows = readTable('Log').map(function (row) {
+    var rows = readTable_('Log').map(function (row) {
       return {
-        waktu: toIso(row.waktu),
-        email: trimmed(row.email),
-        aksi: trimmed(row.aksi),
-        detail: trimmed(row.detail)
+        waktu: toIso_(row.waktu),
+        email: trimmed_(row.email),
+        aksi: trimmed_(row.aksi),
+        detail: trimmed_(row.detail)
       };
     }).filter(function (row) {
       return row.waktu || row.aksi;

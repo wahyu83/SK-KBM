@@ -2,36 +2,36 @@
  * Master data Guru.
  */
 
-function normalizeGuru(row) {
+function normalizeGuru_(row) {
   return {
-    guru_id: trimmed(row.guru_id),
-    nip: trimmed(row.nip),
-    nama: trimmed(row.nama),
-    jabatan: trimmed(row.jabatan),
-    pangkat_golongan: trimmed(row.pangkat_golongan),
-    max_jam: numOr0(row.max_jam) || 24,
-    aktif: normBool(row.aktif),
+    guru_id: trimmed_(row.guru_id),
+    nip: trimmed_(row.nip),
+    nama: trimmed_(row.nama),
+    jabatan: trimmed_(row.jabatan),
+    pangkat_golongan: trimmed_(row.pangkat_golongan),
+    max_jam: numOr0_(row.max_jam) || 24,
+    aktif: normBool_(row.aktif),
     _row: row._row
   };
 }
 
-function listGuru() {
-  requireRole(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
-  return readTable('Guru').map(normalizeGuru).sort(function (a, b) {
+function listGuru_() {
+  requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
+  return readTable_('Guru').map(normalizeGuru_).sort(function (a, b) {
     return a.nama.localeCompare(b.nama, 'id');
   });
 }
 
-function generateGuruId() {
-  return nextIdFrom('G', readTable('Guru').map(function (row) { return trimmed(row.guru_id); }), 3);
+function generateGuruId_() {
+  return nextIdFrom_('G', readTable_('Guru').map(function (row) { return trimmed_(row.guru_id); }), 3);
 }
 
 function getGuruPageData() {
-  requireRole(['ADMIN_KURIKULUM']);
-  ensureTable('Guru');
+  requireRole_(['ADMIN_KURIKULUM']);
+  ensureTable_('Guru');
   return {
-    guru: listGuru(),
-    nextId: generateGuruId()
+    guru: listGuru_(),
+    nextId: generateGuruId_()
   };
 }
 
@@ -40,15 +40,15 @@ function getGuruPageData() {
  * Payload: { guru_id, nip, nama, max_jam, aktif, mode: 'create'|'edit' }
  */
 function saveGuru(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
 
   var mode = payload.mode === 'edit' ? 'edit' : 'create';
-  var nama = trimmed(payload.nama);
-  var nip = trimmed(payload.nip);
-  var jabatan = trimmed(payload.jabatan);
-  var pangkatGolongan = trimmed(payload.pangkat_golongan);
-  var guruId = trimmed(payload.guru_id).toUpperCase();
+  var nama = trimmed_(payload.nama);
+  var nip = trimmed_(payload.nip);
+  var jabatan = trimmed_(payload.jabatan);
+  var pangkatGolongan = trimmed_(payload.pangkat_golongan);
+  var guruId = trimmed_(payload.guru_id).toUpperCase();
   var maxJam = Number(payload.max_jam);
   var aktif = payload.aktif !== false;
 
@@ -57,17 +57,17 @@ function saveGuru(payload) {
     throw new Error('Maksimal jam harus berupa angka bulat 1 sampai 60.');
   }
 
-  ensureTable('Guru');
-  var gurus = readTable('Guru');
+  ensureTable_('Guru');
+  var gurus = readTable_('Guru');
   var duplicate = gurus.filter(function (row) {
-    return trimmed(row.guru_id).toUpperCase() === guruId;
+    return trimmed_(row.guru_id).toUpperCase() === guruId;
   });
 
   if (mode === 'create') {
-    if (!guruId) guruId = generateGuruId();
+    if (!guruId) guruId = generateGuruId_();
     if (duplicate.length) throw new Error('ID guru "' + guruId + '" sudah dipakai.');
 
-    appendRecord('Guru', {
+    appendRecord_('Guru', {
       guru_id: guruId,
       nip: nip,
       nama: nama,
@@ -77,15 +77,15 @@ function saveGuru(payload) {
       aktif: aktif
     });
 
-    logAktivitas(session.email, 'TAMBAH_GURU', guruId + ' · ' + nama);
+    logAktivitas_(session.email, 'TAMBAH_GURU', guruId + ' · ' + nama);
     return { ok: true, message: 'Data guru ' + nama + ' ditambahkan.', guru_id: guruId };
   }
 
   var existing = duplicate[0];
   if (!existing) throw new Error('Data guru tidak ditemukan.');
 
-  var oldName = trimmed(existing.nama);
-  updateRecord('Guru', existing._row, {
+  var oldName = trimmed_(existing.nama);
+  updateRecord_('Guru', existing._row, {
     nip: nip,
     nama: nama,
     jabatan: jabatan,
@@ -96,36 +96,36 @@ function saveGuru(payload) {
 
   // Jaga nama_guru pada baris penugasan tetap sinkron.
   if (oldName !== nama) {
-    readTable('Penugasan').forEach(function (row) {
-      if (trimmed(row.guru_id).toUpperCase() === guruId) {
-        updateRecord('Penugasan', row._row, { nama_guru: nama });
+    readTable_('Penugasan').forEach(function (row) {
+      if (trimmed_(row.guru_id).toUpperCase() === guruId) {
+        updateRecord_('Penugasan', row._row, { nama_guru: nama });
       }
     });
   }
 
-  logAktivitas(session.email, 'UBAH_GURU', guruId + ' · ' + nama);
+  logAktivitas_(session.email, 'UBAH_GURU', guruId + ' · ' + nama);
   return { ok: true, message: 'Data guru ' + nama + ' diperbarui.', guru_id: guruId };
 }
 
 function deleteGuru(guruId) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
-  var id = trimmed(guruId).toUpperCase();
+  var session = requireRole_(['ADMIN_KURIKULUM']);
+  var id = trimmed_(guruId).toUpperCase();
   if (!id) throw new Error('ID guru tidak valid.');
 
-  var guruRows = readTable('Guru').filter(function (row) {
-    return trimmed(row.guru_id).toUpperCase() === id;
+  var guruRows = readTable_('Guru').filter(function (row) {
+    return trimmed_(row.guru_id).toUpperCase() === id;
   });
   if (!guruRows.length) throw new Error('Data guru tidak ditemukan.');
 
-  var used = readTable('Penugasan').filter(function (row) {
-    return trimmed(row.guru_id).toUpperCase() === id;
+  var used = readTable_('Penugasan').filter(function (row) {
+    return trimmed_(row.guru_id).toUpperCase() === id;
   });
   if (used.length) {
     throw new Error('Guru ini masih memiliki ' + used.length + ' baris penugasan. Hapus penugasannya terlebih dahulu, atau nonaktifkan guru.');
   }
 
-  deleteRecord('Guru', guruRows[0]._row);
-  logAktivitas(session.email, 'HAPUS_GURU', id + ' · ' + trimmed(guruRows[0].nama));
+  deleteRecord_('Guru', guruRows[0]._row);
+  logAktivitas_(session.email, 'HAPUS_GURU', id + ' · ' + trimmed_(guruRows[0].nama));
   return { ok: true, message: 'Data guru dihapus.' };
 }
 
@@ -138,122 +138,122 @@ var REFERENSI = {
   mapel: { sheet: 'Mapel', label: 'Mata pelajaran', field: 'mapel', maxLength: 80, logPrefix: 'MAPEL' }
 };
 
-function getReferensiNames(kind) {
+function getReferensiNames_(kind) {
   var config = REFERENSI[kind];
   if (!config) throw new Error('Jenis master data tidak dikenal.');
-  ensureTable(config.sheet);
-  return readTable(config.sheet)
-    .map(function (row) { return trimmed(row.nama); })
+  ensureTable_(config.sheet);
+  return readTable_(config.sheet)
+    .map(function (row) { return trimmed_(row.nama); })
     .filter(function (nama) { return !!nama; })
     .sort(function (a, b) { return a.localeCompare(b, 'id'); });
 }
 
 function getKelasMapelPageData() {
-  requireRole(['ADMIN_KURIKULUM']);
+  requireRole_(['ADMIN_KURIKULUM']);
   return {
-    kelas: getReferensiNames('kelas'),
-    mapel: getReferensiNames('mapel')
+    kelas: getReferensiNames_('kelas'),
+    mapel: getReferensiNames_('mapel')
   };
 }
 
-function ensureReferensiValue(kind, nama) {
+function ensureReferensiValue_(kind, nama) {
   var config = REFERENSI[kind];
-  var value = trimmed(nama);
+  var value = trimmed_(nama);
   if (!value) return;
-  ensureTable(config.sheet);
-  var exists = readTable(config.sheet).some(function (row) {
-    return trimmed(row.nama).toLowerCase() === value.toLowerCase();
+  ensureTable_(config.sheet);
+  var exists = readTable_(config.sheet).some(function (row) {
+    return trimmed_(row.nama).toLowerCase() === value.toLowerCase();
   });
-  if (!exists) appendRecord(config.sheet, { nama: value });
+  if (!exists) appendRecord_(config.sheet, { nama: value });
 }
 
-function saveReferensi(kind, payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+function saveReferensi_(kind, payload) {
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   var config = REFERENSI[kind];
   payload = payload || {};
 
   var mode = payload.mode === 'edit' ? 'edit' : 'create';
-  var nama = trimmed(payload.nama);
-  var original = trimmed(payload.original);
+  var nama = trimmed_(payload.nama);
+  var original = trimmed_(payload.original);
 
   if (!nama) throw new Error(config.label + ' wajib diisi.');
   if (nama.length > config.maxLength) {
     throw new Error(config.label + ' maksimal ' + config.maxLength + ' karakter.');
   }
 
-  ensureTable(config.sheet);
-  var rows = readTable(config.sheet);
+  ensureTable_(config.sheet);
+  var rows = readTable_(config.sheet);
   var duplicate = rows.filter(function (row) {
-    return trimmed(row.nama).toLowerCase() === nama.toLowerCase();
+    return trimmed_(row.nama).toLowerCase() === nama.toLowerCase();
   });
 
   if (mode === 'create') {
     if (duplicate.length) throw new Error(config.label + ' "' + nama + '" sudah ada.');
-    appendRecord(config.sheet, { nama: nama });
-    logAktivitas(session.email, 'TAMBAH_' + config.logPrefix, nama);
+    appendRecord_(config.sheet, { nama: nama });
+    logAktivitas_(session.email, 'TAMBAH_' + config.logPrefix, nama);
     return { ok: true, message: config.label + ' ' + nama + ' ditambahkan.' };
   }
 
   var existing = rows.filter(function (row) {
-    return trimmed(row.nama) === original;
+    return trimmed_(row.nama) === original;
   })[0];
   if (!existing) throw new Error(config.label + ' "' + original + '" tidak ditemukan.');
-  if (trimmed(existing.nama) === nama) {
+  if (trimmed_(existing.nama) === nama) {
     return { ok: true, message: 'Tidak ada perubahan.' };
   }
-  if (duplicate.length && trimmed(existing.nama).toLowerCase() !== nama.toLowerCase()) {
+  if (duplicate.length && trimmed_(existing.nama).toLowerCase() !== nama.toLowerCase()) {
     throw new Error(config.label + ' "' + nama + '" sudah ada.');
   }
 
-  updateRecord(config.sheet, existing._row, { nama: nama });
-  readTable('Penugasan').forEach(function (row) {
-    if (trimmed(row[config.field]).toLowerCase() === original.toLowerCase()) {
+  updateRecord_(config.sheet, existing._row, { nama: nama });
+  readTable_('Penugasan').forEach(function (row) {
+    if (trimmed_(row[config.field]).toLowerCase() === original.toLowerCase()) {
       var patch = {};
       patch[config.field] = nama;
-      updateRecord('Penugasan', row._row, patch);
+      updateRecord_('Penugasan', row._row, patch);
     }
   });
-  logAktivitas(session.email, 'UBAH_' + config.logPrefix, original + ' → ' + nama);
+  logAktivitas_(session.email, 'UBAH_' + config.logPrefix, original + ' → ' + nama);
   return { ok: true, message: config.label + ' diperbarui menjadi ' + nama + '.' };
 }
 
-function deleteReferensi(kind, nama) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+function deleteReferensi_(kind, nama) {
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   var config = REFERENSI[kind];
-  var target = trimmed(nama);
+  var target = trimmed_(nama);
   if (!target) throw new Error(config.label + ' tidak valid.');
 
-  ensureTable(config.sheet);
-  var rows = readTable(config.sheet);
+  ensureTable_(config.sheet);
+  var rows = readTable_(config.sheet);
   var existing = rows.filter(function (row) {
-    return trimmed(row.nama) === target;
+    return trimmed_(row.nama) === target;
   })[0];
   if (!existing) throw new Error(config.label + ' "' + target + '" tidak ditemukan.');
 
-  var used = readTable('Penugasan').filter(function (row) {
-    return trimmed(row[config.field]).toLowerCase() === target.toLowerCase();
+  var used = readTable_('Penugasan').filter(function (row) {
+    return trimmed_(row[config.field]).toLowerCase() === target.toLowerCase();
   });
   if (used.length) {
     throw new Error(config.label + ' ini masih dipakai pada ' + used.length + ' baris penugasan. Hapus atau ubah penugasannya terlebih dahulu.');
   }
 
-  deleteRecord(config.sheet, existing._row);
-  logAktivitas(session.email, 'HAPUS_' + config.logPrefix, target);
+  deleteRecord_(config.sheet, existing._row);
+  logAktivitas_(session.email, 'HAPUS_' + config.logPrefix, target);
   return { ok: true, message: config.label + ' ' + target + ' dihapus.' };
 }
 
 function saveKelas(payload) {
-  return saveReferensi('kelas', payload);
+  return saveReferensi_('kelas', payload);
 }
 
 function saveMapel(payload) {
-  return saveReferensi('mapel', payload);
+  return saveReferensi_('mapel', payload);
 }
 
 function deleteKelas(nama) {
-  return deleteReferensi('kelas', nama);
+  return deleteReferensi_('kelas', nama);
 }
 
 function deleteMapel(nama) {
-  return deleteReferensi('mapel', nama);
+  return deleteReferensi_('mapel', nama);
 }

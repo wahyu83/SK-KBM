@@ -3,15 +3,15 @@
  * dan catat hasil ke Sheet ArsipDSO.
  */
 
-function buildNextNomorSK(dateValue) {
-  var date = parseDateInput(dateValue) || new Date();
+function buildNextNomorSK_(dateValue) {
+  var date = parseDateInput_(dateValue) || new Date();
   var month = date.getMonth();
   var year = date.getFullYear();
   var roman = BULAN_ROMAWI[month];
   var max = 0;
 
-  readTable('ArsipDSO').forEach(function (row) {
-    var match = trimmed(row.nomor_sk).match(/^(\d+)\/SK-KBM\/([IVX]+)\/(\d{4})$/i);
+  readTable_('ArsipDSO').forEach(function (row) {
+    var match = trimmed_(row.nomor_sk).match(/^(\d+)\/SK-KBM\/([IVX]+)\/(\d{4})$/i);
     if (!match) return;
     if (Number(match[3]) !== year) return;
     if (String(match[2]).toUpperCase() !== roman) return;
@@ -21,17 +21,17 @@ function buildNextNomorSK(dateValue) {
   return String(max + 1).padStart(3, '0') + '/SK-KBM/' + roman + '/' + year;
 }
 
-function buildSettingsReady() {
+function buildSettingsReady_() {
   return {
-    template: !!getSetting('TEMPLATE_DOCS_ID'),
-    folderOutput: !!getSetting('FOLDER_OUTPUT_ID'),
-    folderArsip: !!getSetting('FOLDER_ARSIP_ID'),
-    school: !!getSetting('NAMA_SEKOLAH'),
-    kepsek: !!getSetting('NAMA_KEPSEK')
+    template: !!getSetting_('TEMPLATE_DOCS_ID'),
+    folderOutput: !!getSetting_('FOLDER_OUTPUT_ID'),
+    folderArsip: !!getSetting_('FOLDER_ARSIP_ID'),
+    school: !!getSetting_('NAMA_SEKOLAH'),
+    kepsek: !!getSetting_('NAMA_KEPSEK')
   };
 }
 
-function sortPenugasanByGuruId(rows) {
+function sortPenugasanByGuruId_(rows) {
   return rows.slice().sort(function (a, b) {
     var byId = String(a.guru_id || '').localeCompare(String(b.guru_id || ''), 'id');
     if (byId !== 0) return byId;
@@ -41,18 +41,18 @@ function sortPenugasanByGuruId(rows) {
   });
 }
 
-function cleanTugasTambahanLabel(text) {
-  var value = trimmed(text);
+function cleanTugasTambahanLabel_(text) {
+  var value = trimmed_(text);
   if (!value) return '';
   var cleaned = value.replace(/\s*[\(\[]?\s*\d+(?:[.,]\d+)?\s*jp\s*[\)\]]?\s*$/i, '').trim();
   return cleaned || value;
 }
 
-function buildSkBlocks(tahunAjaran, semester, rows) {
-  ensureTable('Guru');
-  var source = rows || readPenugasanRows(tahunAjaran, semester);
-  var sorted = sortPenugasanByGuruId(source);
-  var guruMap = buildGuruMap();
+function buildSkBlocks_(tahunAjaran, semester, rows) {
+  ensureTable_('Guru');
+  var source = rows || readPenugasanRows_(tahunAjaran, semester);
+  var sorted = sortPenugasanByGuruId_(source);
+  var guruMap = buildGuruMap_();
   var groups = {};
   var order = [];
 
@@ -77,8 +77,8 @@ function buildSkBlocks(tahunAjaran, semester, rows) {
     var block = groups[key];
     block.rows.push({ mapel: row.mapel, kelas: row.kelas, jp: row.jp });
     block.total_jp_mengajar += row.jp;
-    block.total_jp_tambahan += parseJpTambahan(row.tugas_tambahan);
-    var tugas = cleanTugasTambahanLabel(row.tugas_tambahan);
+    block.total_jp_tambahan += parseJpTambahan_(row.tugas_tambahan);
+    var tugas = cleanTugasTambahanLabel_(row.tugas_tambahan);
     if (tugas && block.tugas_tambahan.indexOf(tugas) === -1) {
       block.tugas_tambahan.push(tugas);
     }
@@ -101,10 +101,10 @@ function buildSkBlocks(tahunAjaran, semester, rows) {
   });
 }
 
-function buildSkPreview(tahunAjaran, semester) {
-  var rows = readPenugasanRows(tahunAjaran, semester);
-  var blocks = buildSkBlocks(tahunAjaran, semester, rows);
-  var sortedRows = sortPenugasanByGuruId(rows);
+function buildSkPreview_(tahunAjaran, semester) {
+  var rows = readPenugasanRows_(tahunAjaran, semester);
+  var blocks = buildSkBlocks_(tahunAjaran, semester, rows);
+  var sortedRows = sortPenugasanByGuruId_(rows);
 
   return {
     tahunAjaran: tahunAjaran,
@@ -138,82 +138,82 @@ function buildSkPreview(tahunAjaran, semester) {
 }
 
 function getSkPageData() {
-  requireRole(['ADMIN_KURIKULUM']);
-  var options = buildPenugasanOptions();
-  var activePeriod = getActivePeriod();
+  requireRole_(['ADMIN_KURIKULUM']);
+  var options = buildPenugasanOptions_();
+  var activePeriod = getActivePeriod_();
   var ta = activePeriod.tahunAjaran;
   var semester = activePeriod.semester;
 
   return {
     options: options,
-    nextNomor: buildNextNomorSK(new Date()),
-    preview: buildSkPreview(ta, semester),
-    settingsReady: buildSettingsReady(),
-    today: todayIsoLocal()
+    nextNomor: buildNextNomorSK_(new Date()),
+    preview: buildSkPreview_(ta, semester),
+    settingsReady: buildSettingsReady_(),
+    today: todayIsoLocal_()
   };
 }
 
 function getSkPreview(payload) {
-  requireRole(['ADMIN_KURIKULUM']);
+  requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
-  var options = buildPenugasanOptions();
-  var ta = trimmed(payload.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = trimmed(payload.semester) ? normalizeSemester(payload.semester) : options.defaultSemester;
+  var options = buildPenugasanOptions_();
+  var ta = trimmed_(payload.tahunAjaran) || options.defaultTahunAjaran;
+  var semester = trimmed_(payload.semester) ? normalizeSemester_(payload.semester) : options.defaultSemester;
   return {
-    preview: buildSkPreview(ta, semester),
-    settingsReady: buildSettingsReady()
+    preview: buildSkPreview_(ta, semester),
+    settingsReady: buildSettingsReady_()
   };
 }
 
 function getNextNomorSK() {
-  requireRole(['ADMIN_KURIKULUM']);
-  return { nomor: buildNextNomorSK(new Date()) };
+  requireRole_(['ADMIN_KURIKULUM']);
+  return { nomor: buildNextNomorSK_(new Date()) };
 }
 
-function replacePlaceholder(body, key, value) {
+function replacePlaceholder_(body, key, value) {
   body.replaceText('\\{\\{' + key + '\\}\\}', String(value === undefined || value === null ? '' : value));
 }
 
-function getSemesterText(semester) {
-  return normalizeSemester(semester) === '1' ? 'Ganjil' : 'Genap';
+function getSemesterText_(semester) {
+  return normalizeSemester_(semester) === '1' ? 'Ganjil' : 'Genap';
 }
 
-function buildSkFooterLine(tahunAjaran, semester) {
-  var schoolName = getSetting('NAMA_SEKOLAH') || 'SMK';
-  return 'Semester ' + getSemesterText(semester) + ' · Tahun Pelajaran ' + tahunAjaran + ' · ' + schoolName;
+function buildSkFooterLine_(tahunAjaran, semester) {
+  var schoolName = getSetting_('NAMA_SEKOLAH') || 'SMK';
+  return 'Semester ' + getSemesterText_(semester) + ' · Tahun Pelajaran ' + tahunAjaran + ' · ' + schoolName;
 }
 
-function applySkFooter(doc, payload) {
-  var schoolName = getSetting('NAMA_SEKOLAH') || 'SMK';
+function applySkFooter_(doc, payload) {
+  var schoolName = getSetting_('NAMA_SEKOLAH') || 'SMK';
   var placeholderValues = {
     nomor_sk: payload.nomorSk,
     tahun_ajaran: payload.tahunAjaran,
     semester: payload.semester,
-    semester_text: getSemesterText(payload.semester),
-    tanggal: formatTanggalIndonesia(payload.tanggal),
+    semester_text: getSemesterText_(payload.semester),
+    tanggal: formatTanggalIndonesia_(payload.tanggal),
     nama_sekolah: schoolName,
-    nama_kepsek: getSetting('NAMA_KEPSEK'),
-    nip_kepsek: getSetting('NIP_KEPSEK')
+    nama_kepsek: getSetting_('NAMA_KEPSEK'),
+    nip_kepsek: getSetting_('NIP_KEPSEK')
   };
 
   var footer = doc.getFooter();
   if (footer) {
     Object.keys(placeholderValues).forEach(function (key) {
-      replacePlaceholder(footer, key, placeholderValues[key]);
+      replacePlaceholder_(footer, key, placeholderValues[key]);
     });
     var existingText = footer.getText() || '';
     if (existingText.indexOf(payload.tahunAjaran) === -1 || existingText.indexOf(schoolName) === -1) {
-      insertSkFooterParagraph(footer, buildSkFooterLine(payload.tahunAjaran, payload.semester));
+      insertSkFooterParagraph_(footer, buildSkFooterLine_(payload.tahunAjaran, payload.semester));
     }
     return footer;
   }
 
   footer = doc.addFooter();
-  insertSkFooterParagraph(footer, buildSkFooterLine(payload.tahunAjaran, payload.semester));
+  insertSkFooterParagraph_(footer, buildSkFooterLine_(payload.tahunAjaran, payload.semester));
   return footer;
 }
 
-function insertSkFooterParagraph(footer, text) {
+function insertSkFooterParagraph_(footer, text) {
   var paragraph = footer.insertParagraph(0, text);
   paragraph.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
   paragraph.setSpacingBefore(0);
@@ -221,18 +221,18 @@ function insertSkFooterParagraph(footer, text) {
   return paragraph;
 }
 
-function formatJpNumber(value) {
+function formatJpNumber_(value) {
   var number = Number(value) || 0;
   if (Math.floor(number) === number) return String(number);
   return String(Math.round(number * 100) / 100).replace('.', ',');
 }
 
-function setCompactSpacing(paragraph) {
+function setCompactSpacing_(paragraph) {
   paragraph.setSpacingBefore(0);
   paragraph.setSpacingAfter(0);
 }
 
-function mergeRowToSingleCell(row) {
+function mergeRowToSingleCell_(row) {
   try {
     var guard = 0;
     while (row.getNumCells() > 1 && guard < 20) {
@@ -244,12 +244,12 @@ function mergeRowToSingleCell(row) {
   }
 }
 
-function setBoldRange(paragraph, start, end) {
+function setBoldRange_(paragraph, start, end) {
   if (start < 0 || end < start) return;
   paragraph.editAsText().setBold(start, end, true);
 }
 
-function renderSkBlock(cell, block) {
+function renderSkBlock_(cell, block) {
   var name = block.nama_guru || '-';
   if (cell.getNumChildren() > 0) cell.clear();
   var nameParagraph = null;
@@ -261,35 +261,35 @@ function renderSkBlock(cell, block) {
     }
   }
   if (!nameParagraph) nameParagraph = cell.appendParagraph(name);
-  setCompactSpacing(nameParagraph);
+  setCompactSpacing_(nameParagraph);
   nameParagraph.setBold(true);
 
   if (block.nip) {
     var nipParagraph = cell.appendParagraph('NIP. ' + block.nip);
     nipParagraph.setBold(false);
-    setCompactSpacing(nipParagraph);
+    setCompactSpacing_(nipParagraph);
   }
 
   var jabatanLine = 'Jabatan: ' + (block.jabatan || '-') + ' Pangkat: ' + (block.pangkat_golongan || '-');
   var paragraph = cell.appendParagraph(jabatanLine);
   paragraph.setBold(false);
-  setCompactSpacing(paragraph);
-  setBoldRange(paragraph, 0, 'Jabatan: '.length - 1);
+  setCompactSpacing_(paragraph);
+  setBoldRange_(paragraph, 0, 'Jabatan: '.length - 1);
   var pangkatLabel = 'Pangkat';
   var pangkatStart = jabatanLine.indexOf(pangkatLabel + ': ');
-  setBoldRange(paragraph, pangkatStart, pangkatStart + pangkatLabel.length - 1);
+  setBoldRange_(paragraph, pangkatStart, pangkatStart + pangkatLabel.length - 1);
 
   var tugasLabel = 'Tugas Tambahan: ';
   paragraph = cell.appendParagraph(tugasLabel + (block.tugas_tambahan_text || '-'));
   paragraph.setBold(false);
-  setCompactSpacing(paragraph);
-  setBoldRange(paragraph, 0, tugasLabel.length - 1);
+  setCompactSpacing_(paragraph);
+  setBoldRange_(paragraph, 0, tugasLabel.length - 1);
 
   var mengajarLabel = 'Tugas Mengajar : ';
-  paragraph = cell.appendParagraph(mengajarLabel + 'Beban Tugas Mengajar ' + formatJpNumber(block.total_jp_mengajar) + 'JP');
+  paragraph = cell.appendParagraph(mengajarLabel + 'Beban Tugas Mengajar ' + formatJpNumber_(block.total_jp_mengajar) + 'JP');
   paragraph.setBold(false);
-  setCompactSpacing(paragraph);
-  setBoldRange(paragraph, 0, mengajarLabel.length - 1);
+  setCompactSpacing_(paragraph);
+  setBoldRange_(paragraph, 0, mengajarLabel.length - 1);
 
   var mapelGroups = {};
   var mapelOrder = [];
@@ -307,57 +307,57 @@ function renderSkBlock(cell, block) {
       return String(a.kelas || '-').localeCompare(String(b.kelas || '-'), 'id');
     });
     var detail = items.map(function (item) {
-      return (item.kelas || '-') + ' (' + formatJpNumber(item.jp) + 'JP)';
+      return (item.kelas || '-') + ' (' + formatJpNumber_(item.jp) + 'JP)';
     }).join(', ');
     var line = cell.appendParagraph('– ' + mapel + ': ' + detail);
     line.setBold(false);
-    setCompactSpacing(line);
+    setCompactSpacing_(line);
   });
 
   var totalLabel = 'Beban Tugas Mengajar dan Tugas Tambahan: ';
-  var total = cell.appendParagraph(totalLabel + formatJpNumber(block.total_jp) + 'JP');
+  var total = cell.appendParagraph(totalLabel + formatJpNumber_(block.total_jp) + 'JP');
   total.setBold(false);
-  setCompactSpacing(total);
-  setBoldRange(total, 0, totalLabel.length - 1);
+  setCompactSpacing_(total);
+  setBoldRange_(total, 0, totalLabel.length - 1);
 }
 
 /**
  * Payload: { nomorSk, tahunAjaran, semester, tanggal }
  */
 function generateSK(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
 
-  var nomorSk = trimmed(payload.nomorSk);
-  var tahunAjaran = trimmed(payload.tahunAjaran);
-  var semester = normalizeSemester(payload.semester);
-  var tanggal = parseDateInput(payload.tanggal);
+  var nomorSk = trimmed_(payload.nomorSk);
+  var tahunAjaran = trimmed_(payload.tahunAjaran);
+  var semester = normalizeSemester_(payload.semester);
+  var tanggal = parseDateInput_(payload.tanggal);
 
   if (!nomorSk) throw new Error('Nomor SK wajib diisi.');
   if (nomorSk.length > 80) throw new Error('Nomor SK terlalu panjang.');
   if (!/^\d{4}\/\d{4}$/.test(tahunAjaran)) throw new Error('Tahun ajaran tidak valid.');
   if (!tanggal) throw new Error('Tanggal SK tidak valid.');
 
-  var templateId = getSetting('TEMPLATE_DOCS_ID');
-  var folderId = getSetting('FOLDER_OUTPUT_ID');
+  var templateId = getSetting_('TEMPLATE_DOCS_ID');
+  var folderId = getSetting_('FOLDER_OUTPUT_ID');
   if (!templateId) throw new Error('TEMPLATE_DOCS_ID belum diisi di Sheet Pengaturan.');
   if (!folderId) throw new Error('FOLDER_OUTPUT_ID belum diisi di Sheet Pengaturan.');
 
-  var rows = readPenugasanRows(tahunAjaran, semester);
+  var rows = readPenugasanRows_(tahunAjaran, semester);
   if (!rows.length) {
     throw new Error('Belum ada data penugasan untuk ' + tahunAjaran + ' semester ' + semester + '.');
   }
 
   var existing = null;
-  readTable('ArsipDSO').forEach(function (row) {
-    if (trimmed(row.nomor_sk).toLowerCase() === nomorSk.toLowerCase() &&
-      trimmed(row.tahun_ajaran) === tahunAjaran &&
-      normalizeSemester(row.semester) === semester) {
+  readTable_('ArsipDSO').forEach(function (row) {
+    if (trimmed_(row.nomor_sk).toLowerCase() === nomorSk.toLowerCase() &&
+      trimmed_(row.tahun_ajaran) === tahunAjaran &&
+      normalizeSemester_(row.semester) === semester) {
       existing = row;
     }
   });
 
-  if (existing && trimmed(existing.status).toUpperCase() === 'SIGNED') {
+  if (existing && trimmed_(existing.status).toUpperCase() === 'SIGNED') {
     throw new Error('Nomor SK ini sudah memiliki arsip bertanda tangan (SIGNED). Gunakan nomor lain.');
   }
 
@@ -378,7 +378,7 @@ function generateSK(payload) {
     throw new Error('Folder output tidak ditemukan. Periksa FOLDER_OUTPUT_ID di Sheet Pengaturan.');
   }
 
-  var safeNomor = safeFileName(nomorSk);
+  var safeNomor = safeFileName_(nomorSk);
   var copy = templateFile.makeCopy('SK_KBM_' + safeNomor, folderOut);
   var pdfFile = null;
 
@@ -386,14 +386,14 @@ function generateSK(payload) {
     var doc = DocumentApp.openById(copy.getId());
     var body = doc.getBody();
 
-    replacePlaceholder(body, 'nomor_sk', nomorSk);
-    replacePlaceholder(body, 'tahun_ajaran', tahunAjaran);
-    replacePlaceholder(body, 'semester', semester);
-    replacePlaceholder(body, 'semester_text', getSemesterText(semester));
-    replacePlaceholder(body, 'tanggal', formatTanggalIndonesia(tanggal));
-    replacePlaceholder(body, 'nama_sekolah', getSetting('NAMA_SEKOLAH'));
-    replacePlaceholder(body, 'nama_kepsek', getSetting('NAMA_KEPSEK'));
-    replacePlaceholder(body, 'nip_kepsek', getSetting('NIP_KEPSEK'));
+    replacePlaceholder_(body, 'nomor_sk', nomorSk);
+    replacePlaceholder_(body, 'tahun_ajaran', tahunAjaran);
+    replacePlaceholder_(body, 'semester', semester);
+    replacePlaceholder_(body, 'semester_text', getSemesterText_(semester));
+    replacePlaceholder_(body, 'tanggal', formatTanggalIndonesia_(tanggal));
+    replacePlaceholder_(body, 'nama_sekolah', getSetting_('NAMA_SEKOLAH'));
+    replacePlaceholder_(body, 'nama_kepsek', getSetting_('NAMA_KEPSEK'));
+    replacePlaceholder_(body, 'nip_kepsek', getSetting_('NIP_KEPSEK'));
 
     var tables = body.getTables();
     if (!tables.length) {
@@ -401,7 +401,7 @@ function generateSK(payload) {
     }
 
     var table = tables[0];
-    var blocks = buildSkBlocks(tahunAjaran, semester, rows);
+    var blocks = buildSkBlocks_(tahunAjaran, semester, rows);
     if (table.getNumRows() === 0) {
       var newRow = table.appendTableRow();
       newRow.appendTableCell();
@@ -423,11 +423,11 @@ function generateSK(payload) {
           for (var col = 0; col < columnCount; col++) tableRow.appendTableCell();
         }
       }
-      mergeRowToSingleCell(tableRow);
-      renderSkBlock(tableRow.getCell(0), block);
+      mergeRowToSingleCell_(tableRow);
+      renderSkBlock_(tableRow.getCell(0), block);
     });
 
-    applySkFooter(doc, {
+    applySkFooter_(doc, {
       nomorSk: nomorSk,
       tahunAjaran: tahunAjaran,
       semester: semester,
@@ -449,17 +449,17 @@ function generateSK(payload) {
 
   var catatanBaru = 'Dibuat otomatis oleh generator SK.';
   if (existing) {
-    updateRecord('ArsipDSO', existing._row, {
+    updateRecord_('ArsipDSO', existing._row, {
       jenis: 'SK_KBM',
       tanggal_sk: tanggal,
       status: 'DRAFT',
       file_id: pdfFile.getId(),
       uploaded_by: session.email,
       uploaded_at: new Date(),
-      catatan: trimmed(existing.catatan) || catatanBaru
+      catatan: trimmed_(existing.catatan) || catatanBaru
     });
   } else {
-    catatArsip({
+    catatArsip_({
       tahun_ajaran: tahunAjaran,
       semester: semester,
       jenis: 'SK_KBM',
@@ -474,14 +474,14 @@ function generateSK(payload) {
     });
   }
 
-  logAktivitas(session.email, 'GENERATE_SK', nomorSk + ' · ' + tahunAjaran + ' semester ' + semester);
+  logAktivitas_(session.email, 'GENERATE_SK', nomorSk + ' · ' + tahunAjaran + ' semester ' + semester);
 
   return {
     ok: true,
     nomorSk: nomorSk,
     fileId: pdfFile.getId(),
-    viewUrl: driveViewUrl(pdfFile.getId()),
-    downloadUrl: driveDownloadUrl(pdfFile.getId()),
+    viewUrl: driveViewUrl_(pdfFile.getId()),
+    downloadUrl: driveDownloadUrl_(pdfFile.getId()),
     message: 'SK berhasil dibuat dan dicatat sebagai DRAFT di Arsip DSO.'
   };
 }

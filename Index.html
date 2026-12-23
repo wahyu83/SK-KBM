@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <base target="_top">
+  <base target="_self">
   <meta charset="utf-8">
   <?!= include('Styles') ?>
   <style>
@@ -124,6 +124,7 @@
 
         api('login', email, password).then(function (result) {
           if (result && result.ok) {
+            storeSessionToken(result.token);
             window.location.href = result.redirect || appPath('dashboard');
             return;
           }
@@ -136,6 +137,19 @@
           passwordInput.focus();
         });
       });
+
+      if (getSessionToken()) {
+        api('resumeSession').then(function (result) {
+          if (result && result.ok) {
+            if (result.token) storeSessionToken(result.token);
+            window.location.href = result.redirect;
+            return;
+          }
+          clearSessionToken();
+        }).catch(function () {
+          clearSessionToken();
+        });
+      }
     })();
   </script>
 </body>

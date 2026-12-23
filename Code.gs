@@ -79,45 +79,47 @@ var __settingsCache = null;
 function doGet(e) {
   var params = (e && e.parameter) || {};
   var page = String(params.page || '').trim().toLowerCase();
-  var session = getSession();
+  var token = trimmed_(params.token || '');
+  var session = getSession_(token);
+  __activeToken = session ? token : '';
 
   if (page === 'login') {
     if (session) {
-      var home = getHomePage(session.role);
-      return renderPage(PAGE_CONFIG[home].file, templateData(session, home));
+      var home = getHomePage_(session.role);
+      return renderPage_(PAGE_CONFIG[home].file, templateData_(session, home));
     }
-    return renderPage('Index', templateData(null, 'login'));
+    return renderPage_('Index', templateData_(null, 'login'));
   }
 
   if (!session) {
-    return renderPage('Index', templateData(null, 'login'));
+    return renderPage_('Index', templateData_(null, 'login'));
   }
 
-  if (!page) page = getHomePage(session.role);
+  if (!page) page = getHomePage_(session.role);
 
   var cfg = PAGE_CONFIG[page];
   if (!cfg) {
-    return renderPage('Denied', templateData(session, 'denied', {
+    return renderPage_('Denied', templateData_(session, 'denied', {
       title: 'Halaman tidak ditemukan',
       heading: 'Halaman tidak ditemukan',
       message: 'Alamat yang Anda buka tidak tersedia. Gunakan menu di samping untuk melanjutkan.',
-      homePage: getHomePage(session.role)
+      homePage: getHomePage_(session.role)
     }));
   }
 
   if (cfg.roles.indexOf(session.role) === -1) {
-    return renderPage('Denied', templateData(session, 'denied', {
+    return renderPage_('Denied', templateData_(session, 'denied', {
       title: 'Akses ditolak',
       heading: 'Akses ditolak',
-      message: 'Peran Anda (' + roleLabel(session.role) + ') tidak memiliki akses ke halaman ini.',
-      homePage: getHomePage(session.role)
+      message: 'Peran Anda (' + roleLabel_(session.role) + ') tidak memiliki akses ke halaman ini.',
+      homePage: getHomePage_(session.role)
     }));
   }
 
-  return renderPage(cfg.file, templateData(session, page));
+  return renderPage_(cfg.file, templateData_(session, page));
 }
 
-function renderPage(file, data) {
+function renderPage_(file, data) {
   var t = HtmlService.createTemplateFromFile(file);
   Object.keys(data).forEach(function (key) {
     t[key] = data[key];
@@ -128,14 +130,14 @@ function renderPage(file, data) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-function templateData(session, page, extra) {
+function templateData_(session, page, extra) {
   var base = {
     session: session,
     page: page,
     title: page === 'login' ? 'Masuk' : (PAGE_CONFIG[page] ? PAGE_CONFIG[page].title : 'SK-KBM SMK'),
-    schoolName: getSetting('NAMA_SEKOLAH') || 'SMK',
-    appUrlBase: getAppUrl(),
-    homePage: session ? getHomePage(session.role) : 'login'
+    schoolName: getSetting_('NAMA_SEKOLAH') || 'SMK',
+    appUrlBase: getAppUrl_(),
+    homePage: session ? getHomePage_(session.role) : 'login'
   };
   return Object.assign(base, extra || {});
 }
@@ -144,13 +146,13 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-function getHomePage(role) {
+function getHomePage_(role) {
   if (role === 'GURU') return 'portal';
   if (role === 'TATA_USAHA') return 'arsip';
   return 'dashboard';
 }
 
-function getAppUrl() {
+function getAppUrl_() {
   try {
     return ScriptApp.getService().getUrl() || '';
   } catch (err) {
@@ -158,9 +160,70 @@ function getAppUrl() {
   }
 }
 
-function pageUrl(page) {
-  var base = getAppUrl();
-  return base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+function pageUrl(page, token) {
+  var base = getAppUrl_();
+  var activeToken = trimmed_(token === undefined ? __activeToken : token);
+  var url = base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+  if (activeToken) url += '&token=' + encodeURIComponent(activeToken);
+  return url;
+}
+
+function dispatch(fnName, args, token) {
+  __activeToken = trimmed_(token);
+  var name = trimmed_(fnName);
+  var registry = getApiRegistry_();
+  if (!Object.prototype.hasOwnProperty.call(registry, name)) {
+    throw new Error('Fungsi tidak dikenal: ' + name);
+  }
+  return registry[name].apply(null, args || []);
+}
+
+function dispatchForm(fnName, form, token) {
+  __activeToken = trimmed_(token);
+  var name = trimmed_(fnName);
+  if (name !== 'uploadSignedSK') {
+    throw new Error('Fungsi form tidak dikenal: ' + name);
+  }
+  return uploadSignedSK(form);
+}
+
+function getApiRegistry_() {
+  return {
+    login: login,
+    resumeSession: resumeSession,
+    logout: logout,
+    getPasswordPageData: getPasswordPageData,
+    ubahPassword: ubahPassword,
+    getDashboardData: getDashboardData,
+    setActivePeriod: setActivePeriod,
+    getPengaturanPageData: getPengaturanPageData,
+    savePengaturan: savePengaturan,
+    getGuruPageData: getGuruPageData,
+    saveGuru: saveGuru,
+    deleteGuru: deleteGuru,
+    getKelasMapelPageData: getKelasMapelPageData,
+    saveKelas: saveKelas,
+    deleteKelas: deleteKelas,
+    saveMapel: saveMapel,
+    deleteMapel: deleteMapel,
+    getPenugasanPageData: getPenugasanPageData,
+    savePenugasan: savePenugasan,
+    savePenugasanMassal: savePenugasanMassal,
+    deletePenugasan: deletePenugasan,
+    deletePenugasanMassal: deletePenugasanMassal,
+    getPortalData: getPortalData,
+    getSkPageData: getSkPageData,
+    getSkPreview: getSkPreview,
+    getNextNomorSK: getNextNomorSK,
+    generateSK: generateSK,
+    getArsipPageData: getArsipPageData,
+    updateStatusArsip: updateStatusArsip,
+    deleteArsipMassal: deleteArsipMassal,
+    getRekapPageData: getRekapPageData,
+    exportRekapPdf: exportRekapPdf,
+    getUploadPageData: getUploadPageData,
+    uploadSignedSK: uploadSignedSK
+  };
 }
 
 function jsonForScript(value) {
@@ -186,15 +249,15 @@ function sidebarHtml(session, page) {
 
   function renderItem(item) {
     var active = item.page === page;
-    return '<a class="nav-item' + (active ? ' is-active' : '') + '" href="' + escHtml(pageUrl(item.page)) + '"' +
-      (active ? ' aria-current="page"' : '') + '>' + navIcon(item.icon) + '<span>' + escHtml(item.label) + '</span></a>';
+    return '<a class="nav-item' + (active ? ' is-active' : '') + '" href="' + escHtml_(pageUrl(item.page)) + '"' +
+      (active ? ' aria-current="page"' : '') + '>' + navIcon_(item.icon) + '<span>' + escHtml_(item.label) + '</span></a>';
   }
 
   var html = '<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">';
   html += '<div class="sidebar-brand">';
   html += '<span class="brand-mark" aria-hidden="true">SK</span>';
   html += '<span class="brand-text"><span class="brand-name">SK-KBM</span><span class="brand-sub">SMK</span></span>';
-  html += '<button type="button" class="icon-btn sidebar-close" data-menu-close aria-label="Tutup menu">' + navIcon('close') + '</button>';
+  html += '<button type="button" class="icon-btn sidebar-close" data-menu-close aria-label="Tutup menu">' + navIcon_('close') + '</button>';
   html += '</div>';
   html += '<nav class="nav" aria-label="Menu aplikasi">';
   html += '<span class="nav-label">Menu</span>';
@@ -206,7 +269,7 @@ function sidebarHtml(session, page) {
   }
   html += '</nav>';
   html += '<div class="sidebar-foot">';
-  html += '<span class="sidebar-school">' + escHtml(getSetting('NAMA_SEKOLAH') || 'SMK') + '</span>';
+  html += '<span class="sidebar-school">' + escHtml_(getSetting_('NAMA_SEKOLAH') || 'SMK') + '</span>';
   html += '<span>Sistem SK KBM · v2.0</span>';
   html += '</div>';
   html += '</aside>';
@@ -215,19 +278,19 @@ function sidebarHtml(session, page) {
 }
 
 function topbarHtml(session, page, title) {
-  var initials = initialsOf(session.nama);
+  var initials = initialsOf_(session.nama);
   var html = '<header class="topbar">';
-  html += '<button type="button" class="icon-btn menu-btn" data-menu-toggle aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">' + navIcon('menu') + '</button>';
-  html += '<div class="topbar-heading"><h1>' + escHtml(title) + '</h1><p>' + escHtml(getSetting('NAMA_SEKOLAH') || 'SMK') + '</p></div>';
+  html += '<button type="button" class="icon-btn menu-btn" data-menu-toggle aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">' + navIcon_('menu') + '</button>';
+  html += '<div class="topbar-heading"><h1>' + escHtml_(title) + '</h1><p>' + escHtml_(getSetting_('NAMA_SEKOLAH') || 'SMK') + '</p></div>';
   html += '<div class="topbar-user">';
-  html += '<span class="avatar" aria-hidden="true">' + escHtml(initials) + '</span>';
-  html += '<span class="user-meta"><strong>' + escHtml(session.nama) + '</strong><span>' + escHtml(roleLabel(session.role)) + '</span></span>';
-  html += '<button type="button" class="icon-btn" onclick="logoutApp()" aria-label="Keluar dari aplikasi" title="Keluar">' + navIcon('logout') + '</button>';
+  html += '<span class="avatar" aria-hidden="true">' + escHtml_(initials) + '</span>';
+  html += '<span class="user-meta"><strong>' + escHtml_(session.nama) + '</strong><span>' + escHtml_(roleLabel_(session.role)) + '</span></span>';
+  html += '<button type="button" class="icon-btn" onclick="logoutApp()" aria-label="Keluar dari aplikasi" title="Keluar">' + navIcon_('logout') + '</button>';
   html += '</div></header>';
   return html;
 }
 
-function initialsOf(name) {
+function initialsOf_(name) {
   var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return '?';
   var first = parts[0].charAt(0);
@@ -235,7 +298,7 @@ function initialsOf(name) {
   return (first + second).toUpperCase();
 }
 
-function navIcon(name) {
+function navIcon_(name) {
   var paths = {
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
@@ -260,7 +323,7 @@ function navIcon(name) {
 /* Spreadsheet access                                                 */
 /* ------------------------------------------------------------------ */
 
-function getDb() {
+function getDb_() {
   var active = SpreadsheetApp.getActiveSpreadsheet();
   if (active) return active;
   var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
@@ -268,23 +331,23 @@ function getDb() {
   throw new Error('Spreadsheet database tidak ditemukan. Buka spreadsheet SK_KBM_Database lalu jalankan inisialisasi dari menu SK-KBM.');
 }
 
-function getSheet(name) {
-  var sheet = getDb().getSheetByName(name);
+function getSheet_(name) {
+  var sheet = getDb_().getSheetByName(name);
   if (!sheet) {
     throw new Error('Sheet "' + name + '" belum ada. Jalankan "Inisialisasi Database" dari menu SK-KBM di spreadsheet.');
   }
   return sheet;
 }
 
-function ensureTable(name) {
+function ensureTable_(name) {
   var headers = SHEET_SCHEMA[name];
   if (!headers) throw new Error('Tabel "' + name + '" tidak dikenal.');
-  var db = getDb();
+  var db = getDb_();
   var sheet = db.getSheetByName(name);
   if (!sheet) sheet = db.insertSheet(name);
 
   var current = sheet.getLastColumn() > 0
-    ? getHeaders(sheet).map(function (header) { return String(header || '').trim(); })
+    ? getHeaders_(sheet).map(function (header) { return String(header || '').trim(); })
     : [];
   if (!current.some(function (header) { return !!header; })) current = [];
 
@@ -303,15 +366,15 @@ function ensureTable(name) {
   return sheet;
 }
 
-function getHeaders(sheet) {
+function getHeaders_(sheet) {
   var lastCol = Math.max(sheet.getLastColumn(), 1);
   return sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (header) {
     return String(header).trim();
   });
 }
 
-function readTable(name) {
-  var sheet = getSheet(name);
+function readTable_(name) {
+  var sheet = getSheet_(name);
   var values = sheet.getDataRange().getValues();
   if (values.length < 2) return [];
   var headers = values[0].map(function (header) { return String(header).trim(); });
@@ -331,9 +394,9 @@ function readTable(name) {
   return rows;
 }
 
-function appendRecord(name, record) {
-  var sheet = getSheet(name);
-  var headers = getHeaders(sheet);
+function appendRecord_(name, record) {
+  var sheet = getSheet_(name);
+  var headers = getHeaders_(sheet);
   var values = headers.map(function (header) {
     return record[header] === undefined || record[header] === null ? '' : record[header];
   });
@@ -341,9 +404,9 @@ function appendRecord(name, record) {
   return sheet.getLastRow();
 }
 
-function updateRecord(name, rowIndex, patch) {
-  var sheet = getSheet(name);
-  var headers = getHeaders(sheet);
+function updateRecord_(name, rowIndex, patch) {
+  var sheet = getSheet_(name);
+  var headers = getHeaders_(sheet);
   Object.keys(patch).forEach(function (key) {
     var index = headers.indexOf(key);
     if (index === -1) return;
@@ -351,19 +414,19 @@ function updateRecord(name, rowIndex, patch) {
   });
 }
 
-function deleteRecord(name, rowIndex) {
-  getSheet(name).deleteRow(rowIndex);
+function deleteRecord_(name, rowIndex) {
+  getSheet_(name).deleteRow(rowIndex);
 }
 
 /* ------------------------------------------------------------------ */
 /* Settings                                                           */
 /* ------------------------------------------------------------------ */
 
-function getSettings() {
+function getSettings_() {
   if (__settingsCache) return __settingsCache;
   var settings = Object.assign({}, DEFAULT_SETTINGS);
   try {
-    readTable('Pengaturan').forEach(function (row) {
+    readTable_('Pengaturan').forEach(function (row) {
       var key = String(row.key || '').trim();
       if (key) settings[key] = row.value;
     });
@@ -374,43 +437,43 @@ function getSettings() {
   return settings;
 }
 
-function getSetting(key) {
-  var settings = getSettings();
+function getSetting_(key) {
+  var settings = getSettings_();
   if (settings[key] === undefined || settings[key] === null) return '';
   return String(settings[key]).trim();
 }
 
-function saveSetting(key, value) {
-  var rows = readTable('Pengaturan');
+function saveSetting_(key, value) {
+  var rows = readTable_('Pengaturan');
   var existing = null;
   rows.forEach(function (row) {
     if (String(row.key || '').trim() === key) existing = row;
   });
   if (existing) {
-    updateRecord('Pengaturan', existing._row, { value: value });
+    updateRecord_('Pengaturan', existing._row, { value: value });
   } else {
-    appendRecord('Pengaturan', { key: key, value: value });
+    appendRecord_('Pengaturan', { key: key, value: value });
   }
   __settingsCache = null;
 }
 
-function getActivePeriod() {
-  var ta = getSetting('TAHUN_AJARAN_AKTIF');
-  var semester = normalizeSemester(getSetting('SEMESTER_AKTIF') || '1');
+function getActivePeriod_() {
+  var ta = getSetting_('TAHUN_AJARAN_AKTIF');
+  var semester = normalizeSemester_(getSetting_('SEMESTER_AKTIF') || '1');
   if (!/^\d{4}\/\d{4}$/.test(ta)) {
-    ta = currentAcademicYear();
+    ta = currentAcademicYear_();
   } else {
     var parts = ta.split('/');
-    if (Number(parts[1]) !== Number(parts[0]) + 1) ta = currentAcademicYear();
+    if (Number(parts[1]) !== Number(parts[0]) + 1) ta = currentAcademicYear_();
   }
   return { tahunAjaran: ta, semester: semester };
 }
 
 function setActivePeriod(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
-  var ta = trimmed(payload.tahunAjaran);
-  var semester = normalizeSemester(payload.semester);
+  var ta = trimmed_(payload.tahunAjaran);
+  var semester = normalizeSemester_(payload.semester);
 
   if (!/^\d{4}\/\d{4}$/.test(ta)) {
     throw new Error('Tahun ajaran harus berformat 2026/2027.');
@@ -420,9 +483,9 @@ function setActivePeriod(payload) {
     throw new Error('Tahun ajaran tidak valid. Contoh yang benar: 2026/2027.');
   }
 
-  saveSetting('TAHUN_AJARAN_AKTIF', ta);
-  saveSetting('SEMESTER_AKTIF', semester);
-  logAktivitas(session.email, 'UBAH_PERIODE_AKTIF', ta + ' semester ' + semester);
+  saveSetting_('TAHUN_AJARAN_AKTIF', ta);
+  saveSetting_('SEMESTER_AKTIF', semester);
+  logAktivitas_(session.email, 'UBAH_PERIODE_AKTIF', ta + ' semester ' + semester);
   return {
     ok: true,
     message: 'Periode aktif diubah ke ' + ta + ' semester ' + semester + '.',
@@ -445,22 +508,22 @@ var EDITABLE_SETTINGS = [
 ];
 
 function getPengaturanPageData() {
-  requireRole(['ADMIN_KURIKULUM']);
+  requireRole_(['ADMIN_KURIKULUM']);
   var settings = {};
   EDITABLE_SETTINGS.forEach(function (key) {
-    settings[key] = getSetting(key);
+    settings[key] = getSetting_(key);
   });
   return { settings: settings };
 }
 
 function savePengaturan(payload) {
-  var session = requireRole(['ADMIN_KURIKULUM']);
+  var session = requireRole_(['ADMIN_KURIKULUM']);
   payload = payload || {};
 
-  var namaSekolah = trimmed(payload.NAMA_SEKOLAH);
+  var namaSekolah = trimmed_(payload.NAMA_SEKOLAH);
   if (!namaSekolah) throw new Error('Nama sekolah wajib diisi.');
 
-  var ta = trimmed(payload.TAHUN_AJARAN_AKTIF);
+  var ta = trimmed_(payload.TAHUN_AJARAN_AKTIF);
   if (ta) {
     if (!/^\d{4}\/\d{4}$/.test(ta)) {
       throw new Error('Tahun ajaran aktif harus berformat 2026/2027 atau dikosongkan.');
@@ -474,33 +537,33 @@ function savePengaturan(payload) {
   var hashRaw = String(payload.HASH_MODE === undefined || payload.HASH_MODE === null ? 'TRUE' : payload.HASH_MODE)
     .trim().toUpperCase();
   var hashMode = hashRaw === 'FALSE' ? 'FALSE' : 'TRUE';
-  var passwordDefault = trimmed(payload.PASSWORD_DEFAULT);
+  var passwordDefault = trimmed_(payload.PASSWORD_DEFAULT);
   if (!passwordDefault) throw new Error('Password default tidak boleh kosong.');
 
   var values = {
     NAMA_SEKOLAH: namaSekolah,
-    NAMA_KEPSEK: trimmed(payload.NAMA_KEPSEK),
-    NIP_KEPSEK: trimmed(payload.NIP_KEPSEK),
-    TEMPLATE_DOCS_ID: trimmed(payload.TEMPLATE_DOCS_ID),
-    FOLDER_OUTPUT_ID: trimmed(payload.FOLDER_OUTPUT_ID),
-    FOLDER_ARSIP_ID: trimmed(payload.FOLDER_ARSIP_ID),
+    NAMA_KEPSEK: trimmed_(payload.NAMA_KEPSEK),
+    NIP_KEPSEK: trimmed_(payload.NIP_KEPSEK),
+    TEMPLATE_DOCS_ID: trimmed_(payload.TEMPLATE_DOCS_ID),
+    FOLDER_OUTPUT_ID: trimmed_(payload.FOLDER_OUTPUT_ID),
+    FOLDER_ARSIP_ID: trimmed_(payload.FOLDER_ARSIP_ID),
     TAHUN_AJARAN_AKTIF: ta,
-    SEMESTER_AKTIF: normalizeSemester(payload.SEMESTER_AKTIF),
+    SEMESTER_AKTIF: normalizeSemester_(payload.SEMESTER_AKTIF),
     HASH_MODE: hashMode,
     PASSWORD_DEFAULT: passwordDefault,
-    PASSWORD_SALT: trimmed(payload.PASSWORD_SALT) || 'sk-kbm-smk'
+    PASSWORD_SALT: trimmed_(payload.PASSWORD_SALT) || 'sk-kbm-smk'
   };
 
   var changed = [];
   EDITABLE_SETTINGS.forEach(function (key) {
-    if (getSetting(key) !== values[key]) {
-      saveSetting(key, values[key]);
+    if (getSetting_(key) !== values[key]) {
+      saveSetting_(key, values[key]);
       changed.push(key);
     }
   });
 
   if (changed.length) {
-    logAktivitas(session.email, 'UBAH_PENGATURAN', changed.join(', '));
+    logAktivitas_(session.email, 'UBAH_PENGATURAN', changed.join(', '));
   }
   return {
     ok: true,
@@ -513,7 +576,7 @@ function savePengaturan(payload) {
 /* Small utilities                                                    */
 /* ------------------------------------------------------------------ */
 
-function escHtml(value) {
+function escHtml_(value) {
   return String(value === undefined || value === null ? '' : value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -522,24 +585,24 @@ function escHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function roleLabel(role) {
+function roleLabel_(role) {
   return ROLE_LABELS[String(role || '').trim()] || String(role || '').trim() || 'Pengguna';
 }
 
-function trimmed(value) {
+function trimmed_(value) {
   return String(value === undefined || value === null ? '' : value).trim();
 }
 
-function normBool(value) {
+function normBool_(value) {
   return value === true || String(value).trim().toUpperCase() === 'TRUE';
 }
 
-function numOr0(value) {
+function numOr0_(value) {
   var number = Number(value);
   return isFinite(number) ? number : 0;
 }
 
-function toIso(value) {
+function toIso_(value) {
   if (value === null || value === undefined || value === '') return '';
   if (value instanceof Date) {
     return isNaN(value.getTime()) ? '' : value.toISOString();
@@ -547,35 +610,35 @@ function toIso(value) {
   return String(value);
 }
 
-function pad2(number) {
+function pad2_(number) {
   return ('0' + number).slice(-2);
 }
 
-function toDateIso(value) {
+function toDateIso_(value) {
   if (value === null || value === undefined || value === '') return '';
-  var date = value instanceof Date ? value : parseDateInput(value);
+  var date = value instanceof Date ? value : parseDateInput_(value);
   if (!date || isNaN(date.getTime())) return String(value).slice(0, 10);
-  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  return date.getFullYear() + '-' + pad2_(date.getMonth() + 1) + '-' + pad2_(date.getDate());
 }
 
-function todayIsoLocal() {
+function todayIsoLocal_() {
   var date = new Date();
-  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  return date.getFullYear() + '-' + pad2_(date.getMonth() + 1) + '-' + pad2_(date.getDate());
 }
 
-function normalizeSemester(value) {
+function normalizeSemester_(value) {
   var semester = String(value === undefined || value === null ? '' : value).trim();
   return semester === '2' ? '2' : '1';
 }
 
-function currentAcademicYear(date) {
+function currentAcademicYear_(date) {
   var d = date ? new Date(date) : new Date();
   var month = d.getMonth() + 1;
   var year = d.getFullYear();
   return month >= 7 ? year + '/' + (year + 1) : (year - 1) + '/' + year;
 }
 
-function formatTanggalIndonesia(value) {
+function formatTanggalIndonesia_(value) {
   if (!value) return '';
   var d;
   if (value instanceof Date) {
@@ -590,7 +653,7 @@ function formatTanggalIndonesia(value) {
   return d.getDate() + ' ' + BULAN_INDONESIA[d.getMonth()] + ' ' + d.getFullYear();
 }
 
-function parseDateInput(value) {
+function parseDateInput_(value) {
   if (!value) return null;
   if (value instanceof Date) return value;
   var text = String(value).trim();
@@ -602,7 +665,7 @@ function parseDateInput(value) {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function nextIdFrom(prefix, ids, pad) {
+function nextIdFrom_(prefix, ids, pad) {
   var max = 0;
   var pattern = new RegExp('^' + prefix + '(\\d+)$');
   ids.forEach(function (id) {
@@ -612,22 +675,22 @@ function nextIdFrom(prefix, ids, pad) {
   return prefix + String(max + 1).padStart(pad || 3, '0');
 }
 
-function parseJpTambahan(text) {
+function parseJpTambahan_(text) {
   var match = String(text || '').match(/(\d+(?:[.,]\d+)?)\s*jp\b/i);
   if (!match) return 0;
   return Number(match[1].replace(',', '.')) || 0;
 }
 
-function safeFileName(value) {
+function safeFileName_(value) {
   return String(value || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_');
 }
 
-function driveViewUrl(fileId) {
+function driveViewUrl_(fileId) {
   if (!fileId) return '';
   return 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
 }
 
-function driveDownloadUrl(fileId) {
+function driveDownloadUrl_(fileId) {
   if (!fileId) return '';
   return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId);
 }

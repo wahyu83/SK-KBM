@@ -19,7 +19,7 @@ function onOpen() {
  * Jalankan sekali dari menu SK-KBM di spreadsheet.
  */
 function initializeDatabase() {
-  var db = getDb();
+  var db = getDb_();
   PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', db.getId());
   var created = [];
   var names = Object.keys(SHEET_SCHEMA);
@@ -46,31 +46,31 @@ function initializeDatabase() {
   });
 
   names.forEach(function (name) {
-    ensureTable(name);
+    ensureTable_(name);
   });
 
   __settingsCache = null;
 
   Object.keys(DEFAULT_SETTINGS).forEach(function (key) {
-    var existing = readTable('Pengaturan').filter(function (row) {
-      return trimmed(row.key) === key;
+    var existing = readTable_('Pengaturan').filter(function (row) {
+      return trimmed_(row.key) === key;
     });
     if (!existing.length) {
-      appendRecord('Pengaturan', { key: key, value: DEFAULT_SETTINGS[key] });
+      appendRecord_('Pengaturan', { key: key, value: DEFAULT_SETTINGS[key] });
     }
   });
   __settingsCache = null;
 
   var adminEmail = 'admin@sekolah.sch.id';
-  var adminPassword = getSetting('PASSWORD_DEFAULT') || 'admin123';
-  var users = readTable('Users');
+  var adminPassword = getSetting_('PASSWORD_DEFAULT') || 'admin123';
+  var users = readTable_('Users');
   var seeded = false;
 
   if (!users.length) {
-    appendRecord('Users', {
+    appendRecord_('Users', {
       email: adminEmail,
       nama: 'Administrator Kurikulum',
-      password: isHashMode() ? hashPassword(adminPassword) : adminPassword,
+      password: isHashMode_() ? hashPassword_(adminPassword) : adminPassword,
       role: 'ADMIN_KURIKULUM',
       guru_id: '',
       aktif: true,
@@ -104,7 +104,7 @@ function initializeDatabase() {
 }
 
 function showWebAppUrl() {
-  var url = getAppUrl();
+  var url = getAppUrl_();
   var message = url
     ? 'URL Web App:\n' + url
     : 'Web App belum di-deploy. Buka Extensions > Apps Script > Deploy > New deployment > Web app.';
@@ -118,31 +118,31 @@ function showWebAppUrl() {
 /**
  * Ringkasan kelengkapan konfigurasi untuk banner dashboard.
  */
-function getSetupStatus() {
+function getSetupStatus_() {
   var issues = [];
 
   Object.keys(SHEET_SCHEMA).forEach(function (name) {
     try {
-      var sheet = getDb().getSheetByName(name);
+      var sheet = getDb_().getSheetByName(name);
       if (!sheet) issues.push('Sheet "' + name + '" belum dibuat.');
     } catch (err) {
       issues.push('Sheet "' + name + '" belum dibuat.');
     }
   });
 
-  var schoolName = getSetting('NAMA_SEKOLAH');
+  var schoolName = getSetting_('NAMA_SEKOLAH');
   if (!schoolName || schoolName === DEFAULT_SETTINGS.NAMA_SEKOLAH) {
     issues.push('NAMA_SEKOLAH belum diisi di Sheet Pengaturan.');
   }
-  if (!getSetting('NAMA_KEPSEK')) issues.push('NAMA_KEPSEK belum diisi di Sheet Pengaturan.');
-  if (!getSetting('NIP_KEPSEK')) issues.push('NIP_KEPSEK belum diisi di Sheet Pengaturan.');
-  if (!getSetting('TEMPLATE_DOCS_ID')) issues.push('TEMPLATE_DOCS_ID belum diisi di Sheet Pengaturan.');
-  if (!getSetting('FOLDER_OUTPUT_ID')) issues.push('FOLDER_OUTPUT_ID belum diisi di Sheet Pengaturan.');
-  if (!getSetting('FOLDER_ARSIP_ID')) issues.push('FOLDER_ARSIP_ID belum diisi di Sheet Pengaturan.');
+  if (!getSetting_('NAMA_KEPSEK')) issues.push('NAMA_KEPSEK belum diisi di Sheet Pengaturan.');
+  if (!getSetting_('NIP_KEPSEK')) issues.push('NIP_KEPSEK belum diisi di Sheet Pengaturan.');
+  if (!getSetting_('TEMPLATE_DOCS_ID')) issues.push('TEMPLATE_DOCS_ID belum diisi di Sheet Pengaturan.');
+  if (!getSetting_('FOLDER_OUTPUT_ID')) issues.push('FOLDER_OUTPUT_ID belum diisi di Sheet Pengaturan.');
+  if (!getSetting_('FOLDER_ARSIP_ID')) issues.push('FOLDER_ARSIP_ID belum diisi di Sheet Pengaturan.');
 
   try {
-    var users = readTable('Users');
-    var active = users.filter(function (user) { return normBool(user.aktif); });
+    var users = readTable_('Users');
+    var active = users.filter(function (user) { return normBool_(user.aktif); });
     if (!active.length) issues.push('Belum ada pengguna aktif di Sheet Users.');
   } catch (err) {
     issues.push('Sheet Users belum dapat dibaca.');

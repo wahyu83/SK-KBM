@@ -3,9 +3,9 @@
  * dan export PDF rekap.
  */
 
-function buildRekapData(tahunAjaran, semester) {
-  var rows = readPenugasanRows(tahunAjaran, semester);
-  var guruRef = buildGuruMap();
+function buildRekapData_(tahunAjaran, semester) {
+  var rows = readPenugasanRows_(tahunAjaran, semester);
+  var guruRef = buildGuruMap_();
   var kelasAgg = {};
   var mapelAgg = {};
   var guruAgg = {};
@@ -13,17 +13,17 @@ function buildRekapData(tahunAjaran, semester) {
   var totalTambahan = 0;
 
   rows.forEach(function (row) {
-    var jp = numOr0(row.jp);
-    var tambahan = parseJpTambahan(row.tugas_tambahan);
+    var jp = numOr0_(row.jp);
+    var tambahan = parseJpTambahan_(row.tugas_tambahan);
     totalJp += jp;
     totalTambahan += tambahan;
 
-    var kelasLabel = trimmed(row.kelas) || 'Tanpa kelas';
+    var kelasLabel = trimmed_(row.kelas) || 'Tanpa kelas';
     var kelasKey = kelasLabel.toLowerCase();
-    var mapelLabel = trimmed(row.mapel) || 'Tanpa mapel';
+    var mapelLabel = trimmed_(row.mapel) || 'Tanpa mapel';
     var mapelKey = mapelLabel.toLowerCase();
-    var guruId = trimmed(row.guru_id).toUpperCase();
-    var guruLabel = trimmed(row.nama_guru) || 'Tanpa guru';
+    var guruId = trimmed_(row.guru_id).toUpperCase();
+    var guruLabel = trimmed_(row.nama_guru) || 'Tanpa guru';
     var guruKey = guruId || ('nama:' + guruLabel.toLowerCase());
 
     if (!kelasAgg[kelasKey]) {
@@ -111,8 +111,8 @@ function buildRekapData(tahunAjaran, semester) {
 
   return {
     period: {
-      tahunAjaran: trimmed(tahunAjaran),
-      semester: normalizeSemester(semester)
+      tahunAjaran: trimmed_(tahunAjaran),
+      semester: normalizeSemester_(semester)
     },
     summary: {
       totalKelas: Object.keys(kelasAgg).length,
@@ -130,21 +130,21 @@ function buildRekapData(tahunAjaran, semester) {
 }
 
 function getRekapPageData(filter) {
-  requireRole(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
+  requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
   filter = filter || {};
 
-  var options = buildPenugasanOptions();
-  var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
-  var data = buildRekapData(tahunAjaran, semester);
+  var options = buildPenugasanOptions_();
+  var tahunAjaran = trimmed_(filter.tahunAjaran) || options.defaultTahunAjaran;
+  var semester = trimmed_(filter.semester) ? normalizeSemester_(filter.semester) : options.defaultSemester;
+  var data = buildRekapData_(tahunAjaran, semester);
 
   data.options = options;
-  data.folderOutputReady = !!getSetting('FOLDER_OUTPUT_ID');
+  data.folderOutputReady = !!getSetting_('FOLDER_OUTPUT_ID');
   data.generatedAt = new Date().toISOString();
   return data;
 }
 
-function appendRekapDocTable(body, header, rows) {
+function appendRekapDocTable_(body, header, rows) {
   var matrix = [header].concat(rows);
   var table = body.appendTable(matrix);
   var headerRow = table.getRow(0);
@@ -168,16 +168,16 @@ function appendRekapDocTable(body, header, rows) {
   return table;
 }
 
-function appendRekapDocSection(body, text) {
+function appendRekapDocSection_(body, text) {
   var paragraph = body.appendParagraph(text);
   paragraph.setHeading(DocumentApp.ParagraphHeading.HEADING2);
   return paragraph;
 }
 
-function buildRekapPdfDocument(data, schoolName, actorEmail) {
+function buildRekapPdfDocument_(data, schoolName, actorEmail) {
   var semesterText = data.period.semester === '1' ? 'Ganjil' : 'Genap';
   var doc = DocumentApp.create(
-    'Rekap_KBM_' + safeFileName(data.period.tahunAjaran) + '_Sem' + data.period.semester
+    'Rekap_KBM_' + safeFileName_(data.period.tahunAjaran) + '_Sem' + data.period.semester
   );
 
   try {
@@ -200,8 +200,8 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
 
     body.appendParagraph('');
 
-    appendRekapDocSection(body, 'Ringkasan');
-    appendRekapDocTable(body, ['Komponen', 'Jumlah'], [
+    appendRekapDocSection_(body, 'Ringkasan');
+    appendRekapDocTable_(body, ['Komponen', 'Jumlah'], [
       ['Total kelas', String(data.summary.totalKelas)],
       ['Total guru', String(data.summary.totalGuru)],
       ['Total mata pelajaran', String(data.summary.totalMapel)],
@@ -212,9 +212,9 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
     ]);
 
     body.appendParagraph('');
-    appendRekapDocSection(body, 'Rekap per kelas');
+    appendRekapDocSection_(body, 'Rekap per kelas');
     if (data.perKelas.length) {
-      appendRekapDocTable(body, ['No', 'Kelas', 'Jumlah Mapel', 'Jumlah Guru', 'JP'],
+      appendRekapDocTable_(body, ['No', 'Kelas', 'Jumlah Mapel', 'Jumlah Guru', 'JP'],
         data.perKelas.map(function (row, index) {
           return [String(index + 1), row.kelas, String(row.jumlahMapel), String(row.jumlahGuru), String(row.jp)];
         }));
@@ -223,9 +223,9 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
     }
 
     body.appendParagraph('');
-    appendRekapDocSection(body, 'Rekap per mata pelajaran');
+    appendRekapDocSection_(body, 'Rekap per mata pelajaran');
     if (data.perMapel.length) {
-      appendRekapDocTable(body, ['No', 'Mata Pelajaran', 'Jumlah Kelas', 'Jumlah Guru', 'JP'],
+      appendRekapDocTable_(body, ['No', 'Mata Pelajaran', 'Jumlah Kelas', 'Jumlah Guru', 'JP'],
         data.perMapel.map(function (row, index) {
           return [String(index + 1), row.mapel, String(row.jumlahKelas), String(row.jumlahGuru), String(row.jp)];
         }));
@@ -234,9 +234,9 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
     }
 
     body.appendParagraph('');
-    appendRekapDocSection(body, 'Rekap per guru');
+    appendRekapDocSection_(body, 'Rekap per guru');
     if (data.perGuru.length) {
-      appendRekapDocTable(body,
+      appendRekapDocTable_(body,
         ['No', 'Guru', 'NIP', 'Mapel', 'Kelas', 'JP Mengajar', 'JP Tambahan', 'Total JP'],
         data.perGuru.map(function (row, index) {
           return [
@@ -256,7 +256,7 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
 
     var now = new Date();
     var note = body.appendParagraph(
-      'Dibuat ' + formatTanggalIndonesia(now) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) +
+      'Dibuat ' + formatTanggalIndonesia_(now) + ' ' + pad2_(now.getHours()) + ':' + pad2_(now.getMinutes()) +
       ' oleh ' + (actorEmail || '-')
     );
     note.editAsText().setFontSize(8).setForegroundColor('#7F5F4B');
@@ -274,19 +274,19 @@ function buildRekapPdfDocument(data, schoolName, actorEmail) {
 }
 
 function exportRekapPdf(filter) {
-  var session = requireRole(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
+  var session = requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
   filter = filter || {};
 
-  var options = buildPenugasanOptions();
-  var tahunAjaran = trimmed(filter.tahunAjaran) || options.defaultTahunAjaran;
-  var semester = trimmed(filter.semester) ? normalizeSemester(filter.semester) : options.defaultSemester;
-  var data = buildRekapData(tahunAjaran, semester);
+  var options = buildPenugasanOptions_();
+  var tahunAjaran = trimmed_(filter.tahunAjaran) || options.defaultTahunAjaran;
+  var semester = trimmed_(filter.semester) ? normalizeSemester_(filter.semester) : options.defaultSemester;
+  var data = buildRekapData_(tahunAjaran, semester);
 
   if (!data.summary.totalBaris) {
     throw new Error('Belum ada data penugasan untuk ' + tahunAjaran + ' semester ' + semester + '.');
   }
 
-  var folderId = getSetting('FOLDER_OUTPUT_ID');
+  var folderId = getSetting_('FOLDER_OUTPUT_ID');
   var folder = null;
   if (folderId) {
     try {
@@ -296,13 +296,13 @@ function exportRekapPdf(filter) {
     }
   }
 
-  var fileName = 'Rekap_KBM_' + safeFileName(tahunAjaran) + '_Sem' + semester + '_' +
-    todayIsoLocal().replace(/-/g, '') + '.pdf';
+  var fileName = 'Rekap_KBM_' + safeFileName_(tahunAjaran) + '_Sem' + semester + '_' +
+    todayIsoLocal_().replace(/-/g, '') + '.pdf';
   var doc = null;
   var pdfFile = null;
 
   try {
-    doc = buildRekapPdfDocument(data, getSetting('NAMA_SEKOLAH') || 'SMK', session.email);
+    doc = buildRekapPdfDocument_(data, getSetting_('NAMA_SEKOLAH') || 'SMK', session.email);
     var pdfBlob = DriveApp.getFileById(doc.getId()).getAs(MimeType.PDF);
     pdfBlob.setName(fileName);
     var targetFolder = folder || DriveApp.getRootFolder();
@@ -317,14 +317,14 @@ function exportRekapPdf(filter) {
     }
   }
 
-  logAktivitas(session.email, 'EXPORT_REKAP', tahunAjaran + ' semester ' + semester);
+  logAktivitas_(session.email, 'EXPORT_REKAP', tahunAjaran + ' semester ' + semester);
 
   return {
     ok: true,
     fileId: pdfFile.getId(),
     fileName: fileName,
-    viewUrl: driveViewUrl(pdfFile.getId()),
-    downloadUrl: driveDownloadUrl(pdfFile.getId()),
+    viewUrl: driveViewUrl_(pdfFile.getId()),
+    downloadUrl: driveDownloadUrl_(pdfFile.getId()),
     message: 'PDF rekap ' + tahunAjaran + ' semester ' + semester + ' berhasil dibuat.'
   };
 }

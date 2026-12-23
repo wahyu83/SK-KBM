@@ -107,16 +107,20 @@ Jabatan dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban m
 
 ## 4. Deploy Web App
 
-1. Di Apps Script, klik **Deploy → New deployment → Web app**.
-2. **Execute as**: `User accessing the web app`.
-3. **Who has access**: `Anyone within <domain>` untuk Google Workspace sekolah.
-4. Deploy dan berikan URL `/exec` kepada pengguna.
+1. Di Apps Script, buka **Deploy → Manage deployments** lalu edit deployment yang dipakai (atau **New deployment → Web app**).
+2. **Execute as**: `Me` (pemilik deployment).
+3. **Who has access**: `Anyone` (agar bisa di-embed di Google Sites dan dibuka tanpa login Google).
+4. Pilih versi terbaru lalu simpan. URL `/exec` tidak berubah bila mengedit deployment yang sama.
 
-`appsscript.json` sudah diset `executeAs: USER_ACCESSING` dan `access: ANYONE`, sehingga siapa pun dengan akun Google dapat membuka Web App tanpa harus memakai akun domain sekolah. Bila ingin membatasi hanya ke domain sekolah, ubah `access` menjadi `DOMAIN` saat deploy. Jangan memakai `ANYONE_ANONYMOUS` bila ingin session per pengguna tetap bekerja, karena session memakai `PropertiesService.getUserProperties()`.
+`appsscript.json` sudah diset `executeAs: USER_DEPLOYING` dan `access: ANYONE`. Karena skrip berjalan sebagai pemilik, pengunjung tidak perlu diberi akses langsung ke spreadsheet database; cukup pemilik deployment yang punya akses. Login tetap memakai Sheet `Users` (email + password), bukan akun Google.
 
-Karena `executeAs: USER_ACCESSING`, setiap pengguna Web App harus diberi akses ke spreadsheet database (minimal Editor bila perlu menulis data). Jangan bagikan spreadsheet ke publik kecuali memang diperlukan.
+Session aplikasi memakai token acak di URL (`&token=...`) yang juga disimpan di localStorage browser, umur 12 jam, disimpan di Script Properties (`SESSION_*`). Jangan membagikan URL yang sedang login karena token ada di query string. Logout menghapus token di server dan browser.
 
-**Penting untuk unduhan:** PDF dibuat di Drive akun yang menjalankan generate/upload. Agar Kepala Sekolah, TU, dan Guru dapat membuka tautan unduhan, bagikan folder `FOLDER_OUTPUT_ID` dan `FOLDER_ARSIP_ID` ke pengguna terkait (misalnya seluruh domain sekolah dengan akses Viewer), atau gunakan folder bersama yang sudah di-share.
+**Bila memakai `DOMAIN` bukan `ANYONE`:** pastikan deployment tetap versi terbaru setelah `clasp push`/edit kode; menekan tombol deploy ulang tidak otomatis mengubah versi deployment yang sudah ada.
+
+**Embed di Google Sites:** gunakan **Insert → Embed → By URL** dan tempel URL `/exec`. Semua halaman memakai `<base target="_self">` sehingga navigasi tetap di dalam iframe; unduhan PDF membuka tab baru (`target="_blank"`).
+
+**Penting untuk unduhan:** PDF dibuat di Drive pemilik deployment. Agar Kepala Sekolah, TU, dan Guru dapat membuka tautan unduhan, bagikan folder `FOLDER_OUTPUT_ID` dan `FOLDER_ARSIP_ID` ke pengguna terkait (misalnya seluruh domain sekolah dengan akses Viewer), atau gunakan folder bersama yang sudah di-share.
 
 ## 5. Role dan akses
 
@@ -156,7 +160,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 | `Template Docs tidak memiliki tabel untuk daftar guru` | Tambahkan satu tabel di body template Docs sebagai area daftar guru. |
 | `Nomor SK ini sudah memiliki arsip SIGNED` | Gunakan nomor lain atau unggah ulang versi bertanda tangan lewat Upload SK. |
 | `File harus berformat PDF` / `maksimal 10 MB` | Validasi file dilakukan di server; kompres/scan ulang file. |
-| Sesi berakhir terus | Pastikan deployment memakai `User accessing`, bukan anonymous. |
+| Sesi berakhir terus | Pastikan deployment memakai versi terbaru dan URL dibuka lengkap dengan parameter `token` (jangan hapus query string). Jika localStorage browser diblokir di iframe, token tetap dipakai dari URL. |
 | Login gagal setelah edit manual Sheet | Jika `HASH_MODE=TRUE`, password manual harus berupa hash. Gunakan halaman Ubah Password. |
 
 ## 9. Catatan pengembangan

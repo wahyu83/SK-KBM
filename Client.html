@@ -2,6 +2,48 @@
   (function () {
     'use strict';
 
+    var TOKEN_KEY = 'skkbm_session_token';
+    var sessionToken = readUrlToken();
+
+    function readUrlToken() {
+      try {
+        return new URLSearchParams(window.location.search).get('token') || '';
+      } catch (err) {
+        return '';
+      }
+    }
+
+    function writeStoredToken(token) {
+      try {
+        if (token) window.localStorage.setItem(TOKEN_KEY, token);
+        else window.localStorage.removeItem(TOKEN_KEY);
+      } catch (err) {
+        // localStorage bisa diblokir di iframe; token tetap dipakai dari memori/URL.
+      }
+    }
+
+    window.getSessionToken = function () {
+      if (sessionToken) return sessionToken;
+      try {
+        sessionToken = window.localStorage.getItem(TOKEN_KEY) || '';
+      } catch (err) {
+        sessionToken = '';
+      }
+      return sessionToken;
+    };
+
+    window.storeSessionToken = function (token) {
+      sessionToken = String(token || '');
+      writeStoredToken(sessionToken);
+    };
+
+    window.clearSessionToken = function () {
+      sessionToken = '';
+      writeStoredToken('');
+    };
+
+    if (sessionToken) writeStoredToken(sessionToken);
+
     window.$ = function (selector, root) {
       return (root || document).querySelector(selector);
     };
@@ -73,11 +115,21 @@
     window.api = function (fn) {
       var args = Array.prototype.slice.call(arguments, 1);
       return new Promise(function (resolve, reject) {
-        google.script.run
+        var runner = google.script.run
           .withSuccessHandler(resolve)
           .withFailureHandler(function (error) {
-            reject(new Error(cleanError(error)));
-          })[fn].apply(null, args);
+            var message = cleanError(error);
+            if (message.indexOf('Sesi Anda sudah berakhir') !== -1) {
+              clearSessionToken();
+            }
+            reject(new Error(message));
+          });
+        var token = getSessionToken();
+        if (args.length === 1 && args[0] && String(args[0].tagName || '').toUpperCase() === 'FORM') {
+          runner.dispatchForm(fn, args[0], token);
+        } else {
+          runner.dispatch(fn, args, token);
+        }
       });
     };
 
@@ -213,9 +265,12 @@
       });
     };
 
-    window.appPath = function (page) {
+    window.appPath = function (page, tokenOverride) {
       var base = BOOTSTRAP && BOOTSTRAP.appUrlBase ? BOOTSTRAP.appUrlBase : '';
-      return base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+      var token = tokenOverride === undefined ? getSessionToken() : tokenOverride;
+      var url = base ? base + '?page=' + encodeURIComponent(page) : '?page=' + encodeURIComponent(page);
+      if (token) url += '&token=' + encodeURIComponent(token);
+      return url;
     };
 
     window.logoutApp = function () {
@@ -228,8 +283,10 @@
       }).then(function (confirmed) {
         if (!confirmed) return;
         api('logout').then(function () {
+          clearSessionToken();
           window.location.href = appPath('login');
         }).catch(function () {
+          clearSessionToken();
           window.location.href = appPath('login');
         });
       });
