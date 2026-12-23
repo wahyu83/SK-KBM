@@ -101,7 +101,9 @@ Tugas Mengajar : Beban Tugas Mengajar 8JP
 Beban Tugas Mengajar dan Tugas Tambahan: 20JP
 ```
 
-Jabatan dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`. Tabel template boleh memiliki berapa pun kolom; sel pada tiap baris akan digabung menjadi satu sel. Placeholder hanya diganti di body dokumen, bukan di header/footer.
+Jabatan dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`. Tabel template boleh memiliki berapa pun kolom; sel pada tiap baris akan digabung menjadi satu sel. Placeholder diganti di body dan footer dokumen.
+
+**Footer dokumen:** generator menambahkan baris footer `Semester Ganjil/Genap · Tahun Pelajaran {tahun_ajaran} · {nama_sekolah}` bila footer template belum memuatnya. Placeholder seperti `{{semester_text}}`, `{{tahun_ajaran}}`, dan `{{nama_sekolah}}` juga diganti bila Anda menuliskannya di footer template. Nomor halaman dinamis memakai field **Page number** Google Docs: sisipkan sekali di footer template melalui **Insert → Page number** (pilih format nomor halaman), lalu generator mempertahankannya di salinan dokumen. Jika template belum punya footer, generator tetap membuat footer metadata tanpa nomor halaman.
 
 ## 4. Deploy Web App
 
@@ -130,7 +132,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 ## 6. Alur kerja
 
 1. **Admin** menambah guru di halaman Data Guru (termasuk jabatan serta pangkat/golongan ruang), serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
-2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`. Tombol **Tambah massal** memungkinkan admin memilih beberapa kelas sekaligus untuk satu guru dan mapel; setiap kelas tersimpan sebagai satu baris penugasan.
+2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`. Tombol **Tambah massal** memungkinkan admin memilih beberapa kelas sekaligus untuk satu guru dan mapel; setiap kelas tersimpan sebagai satu baris penugasan. Centang kotak baris (atau centang semua di header tabel) lalu klik **Hapus terpilih** untuk menghapus beberapa baris sekaligus.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
 5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF berisi blok penugasan per guru (urut `guru_id`), masuk folder output, dan dicatat di Sheet `ArsipDSO` dengan status `DRAFT`.

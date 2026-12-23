@@ -289,6 +289,47 @@ function deletePenugasan(id) {
   return { ok: true, message: 'Baris penugasan dihapus.' };
 }
 
+function deletePenugasanMassal(ids) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  var targets = {};
+  var list = [];
+  if (Array.isArray(ids)) {
+    ids.forEach(function (item) {
+      var id = trimmed(item);
+      if (id && !targets[id]) {
+        targets[id] = true;
+        list.push(id);
+      }
+    });
+  }
+  if (!list.length) throw new Error('Pilih minimal satu baris penugasan untuk dihapus.');
+
+  var matched = [];
+  readTable('Penugasan').forEach(function (row) {
+    if (targets[trimmed(row.id)]) matched.push(row);
+  });
+  if (!matched.length) throw new Error('Baris penugasan yang dipilih tidak ditemukan.');
+
+  var rowNumbers = matched.map(function (row) { return row._row; }).sort(function (a, b) { return b - a; });
+  var sheet = getSheet('Penugasan');
+  var deleted = 0;
+  var index = 0;
+  while (index < rowNumbers.length) {
+    var end = rowNumbers[index];
+    var run = 1;
+    while (index + run < rowNumbers.length && rowNumbers[index + run] === end - run) run += 1;
+    sheet.deleteRows(end - run + 1, run);
+    deleted += run;
+    index += run;
+  }
+
+  var detail = matched.map(function (row) {
+    return trimmed(row.nama_guru) + ' · ' + trimmed(row.mapel) + ' · ' + trimmed(row.kelas);
+  }).join('; ');
+  logAktivitas(session.email, 'HAPUS_PENUGASAN_MASSAL', deleted + ' baris: ' + detail);
+  return { ok: true, message: deleted + ' penugasan dihapus.', count: deleted };
+}
+
 /* ------------------------------------------------------------------ */
 /* Beban kerja                                                        */
 /* ------------------------------------------------------------------ */

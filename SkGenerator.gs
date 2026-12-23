@@ -174,6 +174,53 @@ function replacePlaceholder(body, key, value) {
   body.replaceText('\\{\\{' + key + '\\}\\}', String(value === undefined || value === null ? '' : value));
 }
 
+function getSemesterText(semester) {
+  return normalizeSemester(semester) === '1' ? 'Ganjil' : 'Genap';
+}
+
+function buildSkFooterLine(tahunAjaran, semester) {
+  var schoolName = getSetting('NAMA_SEKOLAH') || 'SMK';
+  return 'Semester ' + getSemesterText(semester) + ' · Tahun Pelajaran ' + tahunAjaran + ' · ' + schoolName;
+}
+
+function applySkFooter(doc, payload) {
+  var schoolName = getSetting('NAMA_SEKOLAH') || 'SMK';
+  var placeholderValues = {
+    nomor_sk: payload.nomorSk,
+    tahun_ajaran: payload.tahunAjaran,
+    semester: payload.semester,
+    semester_text: getSemesterText(payload.semester),
+    tanggal: formatTanggalIndonesia(payload.tanggal),
+    nama_sekolah: schoolName,
+    nama_kepsek: getSetting('NAMA_KEPSEK'),
+    nip_kepsek: getSetting('NIP_KEPSEK')
+  };
+
+  var footer = doc.getFooter();
+  if (footer) {
+    Object.keys(placeholderValues).forEach(function (key) {
+      replacePlaceholder(footer, key, placeholderValues[key]);
+    });
+    var existingText = footer.getText() || '';
+    if (existingText.indexOf(payload.tahunAjaran) === -1 || existingText.indexOf(schoolName) === -1) {
+      insertSkFooterParagraph(footer, buildSkFooterLine(payload.tahunAjaran, payload.semester));
+    }
+    return footer;
+  }
+
+  footer = doc.addFooter();
+  insertSkFooterParagraph(footer, buildSkFooterLine(payload.tahunAjaran, payload.semester));
+  return footer;
+}
+
+function insertSkFooterParagraph(footer, text) {
+  var paragraph = footer.insertParagraph(0, text);
+  paragraph.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  paragraph.setSpacingBefore(0);
+  paragraph.editAsText().setFontSize(8).setForegroundColor('#7F5F4B');
+  return paragraph;
+}
+
 function formatJpNumber(value) {
   var number = Number(value) || 0;
   if (Math.floor(number) === number) return String(number);
@@ -342,7 +389,7 @@ function generateSK(payload) {
     replacePlaceholder(body, 'nomor_sk', nomorSk);
     replacePlaceholder(body, 'tahun_ajaran', tahunAjaran);
     replacePlaceholder(body, 'semester', semester);
-    replacePlaceholder(body, 'semester_text', semester === '1' ? 'Ganjil' : 'Genap');
+    replacePlaceholder(body, 'semester_text', getSemesterText(semester));
     replacePlaceholder(body, 'tanggal', formatTanggalIndonesia(tanggal));
     replacePlaceholder(body, 'nama_sekolah', getSetting('NAMA_SEKOLAH'));
     replacePlaceholder(body, 'nama_kepsek', getSetting('NAMA_KEPSEK'));
@@ -378,6 +425,13 @@ function generateSK(payload) {
       }
       mergeRowToSingleCell(tableRow);
       renderSkBlock(tableRow.getCell(0), block);
+    });
+
+    applySkFooter(doc, {
+      nomorSk: nomorSk,
+      tahunAjaran: tahunAjaran,
+      semester: semester,
+      tanggal: tanggal
     });
 
     doc.saveAndClose();
