@@ -62,6 +62,7 @@ function buildSkBlocks(tahunAjaran, semester, rows) {
       groups[key] = {
         guru_id: row.guru_id,
         nama_guru: row.nama_guru,
+        nip: '',
         jabatan: '',
         pangkat_golongan: '',
         tugas_tambahan: [],
@@ -88,6 +89,7 @@ function buildSkBlocks(tahunAjaran, semester, rows) {
     var guru = guruMap[String(block.guru_id || '').toUpperCase()];
     if (guru) {
       block.nama_guru = guru.nama || block.nama_guru;
+      block.nip = guru.nip || '';
       block.jabatan = guru.jabatan || '';
       block.pangkat_golongan = guru.pangkat_golongan || '';
     }
@@ -123,6 +125,7 @@ function buildSkPreview(tahunAjaran, semester) {
       return {
         guru_id: block.guru_id,
         nama_guru: block.nama_guru,
+        nip: block.nip,
         jabatan: block.jabatan,
         pangkat_golongan: block.pangkat_golongan,
         tugas_tambahan: block.tugas_tambahan_text,
@@ -201,16 +204,33 @@ function setBoldRange(paragraph, start, end) {
 
 function renderSkBlock(cell, block) {
   var name = block.nama_guru || '-';
-  cell.setText(name);
-  cell.editAsText().setBold(true);
+  if (cell.getNumChildren() > 0) cell.clear();
+  var nameParagraph = null;
+  if (cell.getNumChildren() > 0) {
+    var first = cell.getChild(0);
+    if (first.getType() === DocumentApp.ElementType.PARAGRAPH) {
+      nameParagraph = first.asParagraph();
+      nameParagraph.setText(name);
+    }
+  }
+  if (!nameParagraph) nameParagraph = cell.appendParagraph(name);
+  setCompactSpacing(nameParagraph);
+  nameParagraph.setBold(true);
+
+  if (block.nip) {
+    var nipParagraph = cell.appendParagraph('NIP. ' + block.nip);
+    nipParagraph.setBold(false);
+    setCompactSpacing(nipParagraph);
+  }
 
   var jabatanLine = 'Jabatan: ' + (block.jabatan || '-') + ' Pangkat: ' + (block.pangkat_golongan || '-');
   var paragraph = cell.appendParagraph(jabatanLine);
   paragraph.setBold(false);
   setCompactSpacing(paragraph);
   setBoldRange(paragraph, 0, 'Jabatan: '.length - 1);
-  var pangkatStart = jabatanLine.indexOf('Pangkat: ');
-  setBoldRange(paragraph, pangkatStart, pangkatStart + 'Pangkat: '.length - 1);
+  var pangkatLabel = 'Pangkat';
+  var pangkatStart = jabatanLine.indexOf(pangkatLabel + ': ');
+  setBoldRange(paragraph, pangkatStart, pangkatStart + pangkatLabel.length - 1);
 
   var tugasLabel = 'Tugas Tambahan: ';
   paragraph = cell.appendParagraph(tugasLabel + (block.tugas_tambahan_text || '-'));
@@ -224,15 +244,34 @@ function renderSkBlock(cell, block) {
   setCompactSpacing(paragraph);
   setBoldRange(paragraph, 0, mengajarLabel.length - 1);
 
+  var mapelGroups = {};
+  var mapelOrder = [];
   block.rows.forEach(function (item) {
-    var line = cell.appendParagraph((item.mapel || '-') + ' – ' + (item.kelas || '-') + ' – ' + formatJpNumber(item.jp) + 'JP');
+    var mapel = item.mapel || '-';
+    if (!mapelGroups[mapel]) {
+      mapelGroups[mapel] = [];
+      mapelOrder.push(mapel);
+    }
+    mapelGroups[mapel].push(item);
+  });
+  mapelOrder.sort(function (a, b) { return a.localeCompare(b, 'id'); });
+  mapelOrder.forEach(function (mapel) {
+    var items = mapelGroups[mapel].slice().sort(function (a, b) {
+      return String(a.kelas || '-').localeCompare(String(b.kelas || '-'), 'id');
+    });
+    var detail = items.map(function (item) {
+      return (item.kelas || '-') + ' (' + formatJpNumber(item.jp) + 'JP)';
+    }).join(', ');
+    var line = cell.appendParagraph('– ' + mapel + ': ' + detail);
     line.setBold(false);
     setCompactSpacing(line);
   });
 
-  var total = cell.appendParagraph('Beban Tugas Mengajar dan Tugas Tambahan: ' + formatJpNumber(block.total_jp) + 'JP');
+  var totalLabel = 'Beban Tugas Mengajar dan Tugas Tambahan: ';
+  var total = cell.appendParagraph(totalLabel + formatJpNumber(block.total_jp) + 'JP');
+  total.setBold(false);
   setCompactSpacing(total);
-  total.setBold(true);
+  setBoldRange(total, 0, totalLabel.length - 1);
 }
 
 /**
@@ -316,13 +355,27 @@ function generateSK(payload) {
 
     var table = tables[0];
     var blocks = buildSkBlocks(tahunAjaran, semester, rows);
-    if (table.getNumRows() === 0) table.appendTableRow();
+    if (table.getNumRows() === 0) {
+      var newRow = table.appendTableRow();
+      newRow.appendTableCell();
+    }
+    var templateRow = table.getRow(0);
+    var columnCount = Math.max(templateRow.getNumCells(), 1);
+    var rowTemplate = templateRow.copy();
     while (table.getNumRows() > 1) {
       table.removeRow(table.getNumRows() - 1);
     }
 
     blocks.forEach(function (block, index) {
-      var tableRow = index === 0 ? table.getRow(0) : table.appendTableRow();
+      var tableRow = index === 0 ? table.getRow(0) : null;
+      if (!tableRow) {
+        try {
+          tableRow = table.appendTableRow(rowTemplate.copy());
+        } catch (err) {
+          tableRow = table.appendTableRow();
+          for (var col = 0; col < columnCount; col++) tableRow.appendTableCell();
+        }
+      }
       mergeRowToSingleCell(tableRow);
       renderSkBlock(tableRow.getCell(0), block);
     });

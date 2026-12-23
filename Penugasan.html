@@ -14,6 +14,57 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .bulk-kelas-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .bulk-kelas-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .class-picker {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 8px;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+    }
+    .class-picker.is-invalid {
+      box-shadow: 0 0 0 1px var(--danger), 0 0 0 4px var(--danger-soft);
+    }
+    .class-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.83rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .class-option:hover {
+      border-color: var(--primary);
+    }
+    .class-option input {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      accent-color: var(--primary-strong);
+      cursor: pointer;
+    }
+    .class-option.is-selected {
+      border-color: var(--primary-strong);
+      background: var(--primary-soft);
+      color: var(--ink);
+      font-weight: 650;
+    }
   </style>
 </head>
 <body class="app" data-page="penugasan">
@@ -27,6 +78,10 @@
           <p class="sub">Satu baris mewakili satu guru, mata pelajaran, dan kelas. Guru boleh muncul di banyak baris sesuai jumlah kelas yang diampu.</p>
         </div>
         <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="btn-add-penugasan-massal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><line x1="17.5" y1="14" x2="17.5" y2="21"/><line x1="14" y1="17.5" x2="21" y2="17.5"/></svg>
+            Tambah massal
+          </button>
           <button type="button" class="btn btn-primary" id="btn-add-penugasan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Tambah penugasan
@@ -141,6 +196,67 @@
     </form>
   </dialog>
 
+  <dialog class="modal" id="pen-bulk-modal" aria-labelledby="pen-bulk-modal-title">
+    <form id="pen-bulk-form" novalidate>
+      <div class="modal-head">
+        <h2 class="modal-title" id="pen-bulk-modal-title">Tambah penugasan massal</h2>
+        <p class="modal-sub">Klik beberapa kelas sekaligus; setiap kelas dibuat menjadi satu baris penugasan.</p>
+      </div>
+      <div class="modal-body">
+        <div id="pen-bulk-form-error" class="form-error" role="alert"></div>
+        <div class="form-grid" style="margin-top:12px;">
+          <div class="field col-span-2">
+            <label for="bulk-guru">Guru</label>
+            <select id="bulk-guru" name="guru_id" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="bulk-mapel">Mata pelajaran</label>
+            <select id="bulk-mapel" name="mapel" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="bulk-jp">Jumlah JP per minggu</label>
+            <input id="bulk-jp" name="jp" class="input" type="number" min="1" max="40" step="1" value="2" required>
+          </div>
+          <div class="field col-span-2">
+            <label>Kelas</label>
+            <div class="bulk-kelas-head">
+              <span class="hint" id="bulk-kelas-count">0 kelas dipilih</span>
+              <div class="bulk-kelas-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="bulk-select-all">Pilih semua</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="bulk-clear">Kosongkan</button>
+              </div>
+            </div>
+            <div id="bulk-kelas-list" class="class-picker"></div>
+          </div>
+          <div class="field">
+            <label for="bulk-ta">Tahun ajaran</label>
+            <input id="bulk-ta" name="tahun_ajaran" class="input" placeholder="2026/2027" maxlength="9" required>
+          </div>
+          <div class="field">
+            <label for="bulk-semester">Semester</label>
+            <select id="bulk-semester" name="semester" class="select">
+              <option value="1">1 · Ganjil</option>
+              <option value="2">2 · Genap</option>
+            </select>
+          </div>
+          <div class="field col-span-2">
+            <label for="bulk-tugas">Tugas tambahan</label>
+            <input id="bulk-tugas" name="tugas_tambahan" class="input" placeholder="Contoh: Wali Kelas X RPL 1 (2 JP)" maxlength="120">
+            <span class="hint">Diterapkan ke semua kelas yang dipilih.</span>
+          </div>
+          <div class="field col-span-2">
+            <label for="bulk-catatan">Catatan</label>
+            <textarea id="bulk-catatan" name="catatan" class="textarea" placeholder="Opsional" maxlength="300"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal>Batal</button>
+        <button type="submit" class="btn btn-primary" id="bulk-save">Simpan penugasan</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
   <script>
     const BOOTSTRAP = <?!= jsonForScript({ page: page, session: session, schoolName: schoolName, appUrlBase: appUrlBase, homePage: homePage }) ?>;
@@ -179,6 +295,21 @@
       const tugasInput = document.getElementById('pen-tugas');
       const catatanInput = document.getElementById('pen-catatan');
       const addButton = document.getElementById('btn-add-penugasan');
+      const bulkAddButton = document.getElementById('btn-add-penugasan-massal');
+      const bulkForm = document.getElementById('pen-bulk-form');
+      const bulkFormError = document.getElementById('pen-bulk-form-error');
+      const bulkSaveButton = document.getElementById('bulk-save');
+      const bulkGuruSelect = document.getElementById('bulk-guru');
+      const bulkMapelSelect = document.getElementById('bulk-mapel');
+      const bulkJpInput = document.getElementById('bulk-jp');
+      const bulkTaField = document.getElementById('bulk-ta');
+      const bulkSemesterSelect = document.getElementById('bulk-semester');
+      const bulkTugasInput = document.getElementById('bulk-tugas');
+      const bulkCatatanInput = document.getElementById('bulk-catatan');
+      const bulkKelasList = document.getElementById('bulk-kelas-list');
+      const bulkKelasCount = document.getElementById('bulk-kelas-count');
+      const bulkSelectAll = document.getElementById('bulk-select-all');
+      const bulkClear = document.getElementById('bulk-clear');
 
       const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
       const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
@@ -191,6 +322,16 @@
       function clearFormError() {
         formError.textContent = '';
         formError.classList.remove('is-visible');
+      }
+
+      function showBulkFormError(message) {
+        bulkFormError.textContent = message;
+        bulkFormError.classList.add('is-visible');
+      }
+
+      function clearBulkFormError() {
+        bulkFormError.textContent = '';
+        bulkFormError.classList.remove('is-visible');
       }
 
       function skeletonRows() {
@@ -216,11 +357,14 @@
           box.hidden = true;
           box.innerHTML = '';
           addButton.disabled = false;
+          bulkAddButton.disabled = false;
           return;
         }
         box.hidden = false;
         addButton.disabled = true;
         addButton.title = 'Tambahkan guru aktif terlebih dahulu.';
+        bulkAddButton.disabled = true;
+        bulkAddButton.title = 'Tambahkan guru aktif terlebih dahulu.';
         box.innerHTML =
           '<div class="alert alert-warning" role="status">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
@@ -391,6 +535,100 @@
         window.setTimeout(function () { guruSelect.focus(); }, 60);
       }
 
+      function renderBulkKelasOptions() {
+        const kelasList = state.options.kelas || [];
+        if (!kelasList.length) {
+          bulkKelasList.innerHTML = '<p class="hint" style="margin:0;">Belum ada kelas. ' +
+            '<a href="' + escapeHtml(appPath('kelasmapel')) + '">Kelola kelas di halaman Kelas &amp; Mapel</a>.</p>';
+          return;
+        }
+        bulkKelasList.innerHTML = kelasList.map(function (kelas) {
+          return '<label class="class-option">' +
+            '<input type="checkbox" name="kelas" value="' + escapeHtml(kelas) + '">' +
+            '<span>' + escapeHtml(kelas) + '</span></label>';
+        }).join('');
+      }
+
+      function renderBulkOptions() {
+        const options = state.options;
+        bulkGuruSelect.innerHTML = '<option value="">Pilih guru</option>' + options.guru.map(function (guru) {
+          return '<option value="' + escapeHtml(guru.guru_id) + '">' + escapeHtml(guru.nama) + ' (' + escapeHtml(guru.guru_id) + ')</option>';
+        }).join('');
+        bulkMapelSelect.innerHTML = '<option value="">Pilih mapel</option>' + (options.mapel || []).map(function (mapel) {
+          return '<option value="' + escapeHtml(mapel) + '">' + escapeHtml(mapel) + '</option>';
+        }).join('');
+        renderBulkKelasOptions();
+      }
+
+      function selectedBulkKelas() {
+        return $$('#bulk-kelas-list input[type="checkbox"]:checked').map(function (input) {
+          return input.value;
+        });
+      }
+
+      function updateBulkSelection() {
+        const count = selectedBulkKelas().length;
+        bulkKelasCount.textContent = count + ' kelas dipilih';
+        bulkSaveButton.textContent = count ? 'Simpan ' + count + ' penugasan' : 'Simpan penugasan';
+        if (count) bulkKelasList.classList.remove('is-invalid');
+        bulkKelasList.querySelectorAll('.class-option').forEach(function (label) {
+          const input = label.querySelector('input');
+          label.classList.toggle('is-selected', !!(input && input.checked));
+        });
+      }
+
+      function resetBulkForm() {
+        bulkForm.reset();
+        clearBulkFormError();
+        [bulkGuruSelect, bulkMapelSelect, bulkJpInput, bulkTaField].forEach(function (input) {
+          input.classList.remove('is-invalid');
+        });
+        bulkKelasList.classList.remove('is-invalid');
+        renderBulkOptions();
+        bulkTaField.value = state.filter.tahunAjaran || state.options.defaultTahunAjaran;
+        bulkSemesterSelect.value = state.filter.semester || state.options.defaultSemester || '1';
+        bulkJpInput.value = '2';
+        updateBulkSelection();
+      }
+
+      function openBulkCreate() {
+        if (!state.options.guru.length) {
+          toast('Tambahkan guru aktif terlebih dahulu.', 'warning');
+          return;
+        }
+        resetBulkForm();
+        openModal('pen-bulk-modal');
+        window.setTimeout(function () { bulkGuruSelect.focus(); }, 60);
+      }
+
+      function validateBulkForm() {
+        let valid = true;
+        const classes = selectedBulkKelas();
+        const checks = [
+          { input: bulkGuruSelect, ok: !!bulkGuruSelect.value },
+          { input: bulkMapelSelect, ok: !!bulkMapelSelect.value },
+          { input: bulkJpInput, ok: (function () {
+            const jp = Number(bulkJpInput.value);
+            return isFinite(jp) && jp >= 1 && jp <= 40 && Math.floor(jp) === jp;
+          })() },
+          { input: bulkTaField, ok: /^\d{4}\/\d{4}$/.test(bulkTaField.value.trim()) }
+        ];
+
+        checks.forEach(function (check) {
+          check.input.classList.toggle('is-invalid', !check.ok);
+          if (!check.ok) valid = false;
+        });
+
+        const kelasOk = classes.length > 0;
+        bulkKelasList.classList.toggle('is-invalid', !kelasOk);
+        if (!kelasOk) valid = false;
+
+        if (!valid) {
+          showBulkFormError('Lengkapi guru, mapel, minimal satu kelas, JP (1–40), dan tahun ajaran dengan format 2026/2027.');
+        }
+        return valid;
+      }
+
       async function load() {
         skeletonRows();
         try {
@@ -480,6 +718,41 @@
         }
       });
 
+      bulkForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (state.saving) return;
+        clearBulkFormError();
+        if (!validateBulkForm()) return;
+
+        const payload = {
+          guru_id: bulkGuruSelect.value,
+          mapel: bulkMapelSelect.value,
+          kelas: selectedBulkKelas(),
+          jp: Number(bulkJpInput.value),
+          tahun_ajaran: bulkTaField.value.trim(),
+          semester: bulkSemesterSelect.value,
+          tugas_tambahan: bulkTugasInput.value.trim(),
+          catatan: bulkCatatanInput.value.trim()
+        };
+
+        state.saving = true;
+        setBusy(bulkSaveButton, true, 'Menyimpan...');
+
+        try {
+          const result = await api('savePenugasanMassal', payload);
+          closeModal('pen-bulk-modal');
+          toast(result.message || 'Penugasan massal disimpan.');
+          state.filter.tahunAjaran = payload.tahun_ajaran;
+          state.filter.semester = payload.semester;
+          await load();
+        } catch (error) {
+          showBulkFormError(cleanError(error));
+        } finally {
+          state.saving = false;
+          setBusy(bulkSaveButton, false);
+        }
+      });
+
       tbody.addEventListener('click', function (event) {
         const button = event.target.closest('[data-action]');
         if (!button) return;
@@ -512,8 +785,24 @@
       });
 
       addButton.addEventListener('click', openCreate);
+      bulkAddButton.addEventListener('click', openBulkCreate);
       document.querySelectorAll('[data-close-modal]').forEach(function (button) {
-        button.addEventListener('click', function () { closeModal('pen-modal'); });
+        button.addEventListener('click', function () {
+          const dialog = button.closest('dialog');
+          if (dialog) closeModal(dialog.id);
+        });
+      });
+
+      bulkKelasList.addEventListener('change', function (event) {
+        if (event.target && event.target.type === 'checkbox') updateBulkSelection();
+      });
+      bulkSelectAll.addEventListener('click', function () {
+        $$('#bulk-kelas-list input[type="checkbox"]').forEach(function (input) { input.checked = true; });
+        updateBulkSelection();
+      });
+      bulkClear.addEventListener('click', function () {
+        $$('#bulk-kelas-list input[type="checkbox"]').forEach(function (input) { input.checked = false; });
+        updateBulkSelection();
       });
 
       mapelSelect.addEventListener('change', function () {

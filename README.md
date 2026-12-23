@@ -93,11 +93,11 @@ Template **wajib memiliki satu tabel** sebagai area daftar guru. Baris dan kolom
 
 ```
 NAMA GURU, S.Pd.
+NIP. 19800101 200501 1 001
 Jabatan: Guru Ahli Madya Pangkat: Pembina TK.1, IV/b
 Tugas Tambahan: Wakil Kepala Sekolah Bidang Kurikulum, Wali Kelas X TKJ 1
 Tugas Mengajar : Beban Tugas Mengajar 8JP
-Bahasa Inggris – XI TKJ 1 – 4JP
-Bahasa Inggris – XI TKJ 2 – 4JP
+– Bahasa Inggris: XI TKJ 1 (4JP), XI TKJ 2 (4JP)
 Beban Tugas Mengajar dan Tugas Tambahan: 20JP
 ```
 
@@ -130,7 +130,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 ## 6. Alur kerja
 
 1. **Admin** menambah guru di halaman Data Guru (termasuk jabatan serta pangkat/golongan ruang), serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
-2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`.
+2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`. Tombol **Tambah massal** memungkinkan admin memilih beberapa kelas sekaligus untuk satu guru dan mapel; setiap kelas tersimpan sebagai satu baris penugasan.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).
 5. **Admin** membuka Cetak SK, mengisi nomor/periode/tanggal, lalu mencetak. PDF berisi blok penugasan per guru (urut `guru_id`), masuk folder output, dan dicatat di Sheet `ArsipDSO` dengan status `DRAFT`.

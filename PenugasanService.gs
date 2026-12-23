@@ -195,6 +195,83 @@ function savePenugasan(payload) {
   return { ok: true, message: 'Penugasan diperbarui.', id: idTarget };
 }
 
+/**
+ * Payload: { guru_id, mapel, kelas: [], jp, tugas_tambahan, tahun_ajaran, semester, catatan }
+ */
+function savePenugasanMassal(payload) {
+  var session = requireRole(['ADMIN_KURIKULUM']);
+  payload = payload || {};
+
+  var guruId = trimmed(payload.guru_id).toUpperCase();
+  var mapel = trimmed(payload.mapel);
+  var kelasList = [];
+  if (Array.isArray(payload.kelas)) {
+    payload.kelas.forEach(function (item) {
+      var nama = trimmed(item);
+      if (nama && kelasList.indexOf(nama) === -1) kelasList.push(nama);
+    });
+  }
+  var jp = Number(payload.jp);
+  var tugasTambahan = trimmed(payload.tugas_tambahan);
+  var tahunAjaran = trimmed(payload.tahun_ajaran);
+  var semester = normalizeSemester(payload.semester);
+  var catatan = trimmed(payload.catatan);
+
+  if (!guruId) throw new Error('Pilih guru terlebih dahulu.');
+  if (!mapel) throw new Error('Mata pelajaran wajib diisi.');
+  if (!kelasList.length) throw new Error('Pilih minimal satu kelas.');
+  if (!isFinite(jp) || jp < 1 || jp > 40 || Math.floor(jp) !== jp) {
+    throw new Error('Jumlah JP harus angka bulat 1 sampai 40.');
+  }
+  if (!/^\d{4}\/\d{4}$/.test(tahunAjaran)) {
+    throw new Error('Tahun ajaran harus berformat 2026/2027.');
+  }
+  var yearParts = tahunAjaran.split('/');
+  if (Number(yearParts[1]) !== Number(yearParts[0]) + 1) {
+    throw new Error('Tahun ajaran tidak valid. Contoh yang benar: 2026/2027.');
+  }
+
+  var guruMap = buildGuruMap();
+  var guru = guruMap[guruId];
+  if (!guru) throw new Error('Guru tidak ditemukan di Sheet Guru.');
+  if (!guru.aktif) throw new Error('Guru tersebut sedang tidak aktif.');
+
+  ensureReferensiValue('mapel', mapel);
+  kelasList.forEach(function (kelas) {
+    ensureReferensiValue('kelas', kelas);
+  });
+
+  var rows = readTable('Penugasan');
+  var ids = rows.map(function (row) { return trimmed(row.id); });
+  var createdIds = [];
+
+  kelasList.forEach(function (kelas) {
+    var id = nextIdFrom('PG', ids, 4);
+    ids.push(id);
+    appendRecord('Penugasan', {
+      id: id,
+      guru_id: guru.guru_id,
+      nama_guru: guru.nama,
+      mapel: mapel,
+      kelas: kelas,
+      jp: jp,
+      tugas_tambahan: tugasTambahan,
+      tahun_ajaran: tahunAjaran,
+      semester: semester,
+      catatan: catatan
+    });
+    createdIds.push(id);
+  });
+
+  logAktivitas(session.email, 'TAMBAH_PENUGASAN_MASSAL', guru.nama + ' · ' + mapel + ' · ' + kelasList.join(', ') + ' · ' + jp + ' JP');
+  return {
+    ok: true,
+    message: kelasList.length + ' penugasan ditambahkan.',
+    count: kelasList.length,
+    ids: createdIds
+  };
+}
+
 function deletePenugasan(id) {
   var session = requireRole(['ADMIN_KURIKULUM']);
   var target = trimmed(id);
