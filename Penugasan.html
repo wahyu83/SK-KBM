@@ -76,6 +76,17 @@
       accent-color: var(--primary-strong);
       cursor: pointer;
     }
+    .pen-filter-row {
+      padding: 14px 20px 0;
+    }
+    .penugasan-table tfoot td {
+      background: var(--surface-2);
+      border-top: 1px solid var(--border-strong);
+      border-bottom: none;
+      color: var(--ink);
+      font-weight: 700;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body class="app" data-page="penugasan">
@@ -131,6 +142,26 @@
           </div>
         </div>
 
+        <div class="filters pen-filter-row">
+          <div class="field">
+            <label for="pen-filter-guru">Guru</label>
+            <select id="pen-filter-guru" class="select"><option value="">Semua guru</option></select>
+          </div>
+          <div class="field">
+            <label for="pen-filter-mapel">Mata pelajaran</label>
+            <select id="pen-filter-mapel" class="select"><option value="">Semua mapel</option></select>
+          </div>
+          <div class="field">
+            <label for="pen-filter-kelas">Kelas</label>
+            <select id="pen-filter-kelas" class="select"><option value="">Semua kelas</option></select>
+          </div>
+          <div class="field">
+            <label for="pen-filter-tugas">Tugas tambahan</label>
+            <select id="pen-filter-tugas" class="select"><option value="">Semua tugas</option></select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="pen-filter-reset" hidden>Reset filter</button>
+        </div>
+
         <div id="pen-summary" class="summary-strip" style="margin:12px 20px 0;display:none;"></div>
 
         <div class="table-wrap" id="pen-table-wrap" style="margin-top:12px;">
@@ -148,6 +179,7 @@
               </tr>
             </thead>
             <tbody id="pen-body"></tbody>
+            <tfoot id="pen-foot" hidden></tfoot>
           </table>
         </div>
         <div id="pen-empty" class="empty" hidden></div>
@@ -284,6 +316,7 @@
         rows: [],
         options: { guru: [], tahunAjaran: [], defaultTahunAjaran: '' },
         filter: { tahunAjaran: '', semester: '' },
+        fieldFilters: { guru: '', mapel: '', kelas: '', tugas: '' },
         query: '',
         selected: {},
         editing: null,
@@ -291,9 +324,16 @@
       };
 
       const tbody = document.getElementById('pen-body');
+      const tfoot = document.getElementById('pen-foot');
       const tableWrap = document.getElementById('pen-table-wrap');
       const emptyBox = document.getElementById('pen-empty');
       const summary = document.getElementById('pen-summary');
+      const filterGuruSelect = document.getElementById('pen-filter-guru');
+      const filterMapelSelect = document.getElementById('pen-filter-mapel');
+      const filterKelasSelect = document.getElementById('pen-filter-kelas');
+      const filterTugasSelect = document.getElementById('pen-filter-tugas');
+      const filterResetButton = document.getElementById('pen-filter-reset');
+      const searchInput = document.getElementById('pen-search');
       const form = document.getElementById('pen-form');
       const formError = document.getElementById('pen-form-error');
       const saveButton = document.getElementById('pen-save');
@@ -358,6 +398,8 @@
         tableWrap.hidden = false;
         emptyBox.hidden = true;
         summary.style.display = 'none';
+        tfoot.hidden = true;
+        tfoot.innerHTML = '';
         state.selected = {};
         selectAllCheckbox.checked = false;
         selectAllCheckbox.indeterminate = false;
@@ -449,10 +491,65 @@
         }).join('');
       }
 
+      function uniqueSorted(values) {
+        const seen = {};
+        values.forEach(function (value) {
+          if (value) seen[value] = true;
+        });
+        return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, 'id'); });
+      }
+
+      function fillFilterSelect(select, placeholder, items, current) {
+        select.innerHTML = '<option value="">' + escapeHtml(placeholder) + '</option>' + items.map(function (item) {
+          return '<option value="' + escapeHtml(item.value) + '">' + escapeHtml(item.label) + '</option>';
+        }).join('');
+        const exists = items.some(function (item) { return item.value === current; });
+        select.value = exists ? current : '';
+        return select.value;
+      }
+
+      function filterActive() {
+        const f = state.fieldFilters;
+        return !!(f.guru || f.mapel || f.kelas || f.tugas || state.query);
+      }
+
+      function updateFilterResetUi() {
+        filterResetButton.hidden = !filterActive();
+      }
+
+      function renderFieldFilters() {
+        const guruNames = {};
+        state.rows.forEach(function (row) {
+          if (row.guru_id) guruNames[row.guru_id] = row.nama_guru || row.guru_id;
+        });
+        const guruItems = Object.keys(guruNames).sort(function (a, b) {
+          return guruNames[a].localeCompare(guruNames[b], 'id');
+        }).map(function (id) {
+          return { value: id, label: guruNames[id] + ' (' + id + ')' };
+        });
+        const toItems = function (values) {
+          return values.map(function (value) { return { value: value, label: value }; });
+        };
+
+        state.fieldFilters.guru = fillFilterSelect(filterGuruSelect, 'Semua guru', guruItems, state.fieldFilters.guru);
+        state.fieldFilters.mapel = fillFilterSelect(filterMapelSelect, 'Semua mapel',
+          toItems(uniqueSorted(state.rows.map(function (row) { return row.mapel; }))), state.fieldFilters.mapel);
+        state.fieldFilters.kelas = fillFilterSelect(filterKelasSelect, 'Semua kelas',
+          toItems(uniqueSorted(state.rows.map(function (row) { return row.kelas; }))), state.fieldFilters.kelas);
+        state.fieldFilters.tugas = fillFilterSelect(filterTugasSelect, 'Semua tugas',
+          toItems(uniqueSorted(state.rows.map(function (row) { return row.tugas_tambahan; }))), state.fieldFilters.tugas);
+        updateFilterResetUi();
+      }
+
       function filteredRows() {
         const query = state.query.toLowerCase();
-        if (!query) return state.rows;
+        const f = state.fieldFilters;
         return state.rows.filter(function (row) {
+          if (f.guru && row.guru_id !== f.guru) return false;
+          if (f.mapel && row.mapel !== f.mapel) return false;
+          if (f.kelas && row.kelas !== f.kelas) return false;
+          if (f.tugas && row.tugas_tambahan !== f.tugas) return false;
+          if (!query) return true;
           return [row.nama_guru, row.guru_id, row.mapel, row.kelas, row.tugas_tambahan, row.catatan]
             .join(' ').toLowerCase().indexOf(query) !== -1;
         });
@@ -495,7 +592,7 @@
           summary.style.display = '';
           summary.innerHTML =
             '<span><strong>' + rows.length + '</strong> baris ditampilkan' +
-            (state.query ? ' dari ' + state.rows.length + ' baris' : '') + '</span>' +
+            (filterActive() ? ' dari ' + state.rows.length + ' baris' : '') + '</span>' +
             '<span><strong>' + formatNumber(totalJp) + ' JP</strong> per minggu</span>' +
             '<span>Total periode: <strong>' + formatNumber(state.rows.reduce(function (sum, row) { return sum + row.jp; }, 0)) + ' JP</strong></span>';
         } else {
@@ -504,6 +601,8 @@
 
         if (!state.rows.length) {
           tableWrap.hidden = true;
+          tfoot.hidden = true;
+          tfoot.innerHTML = '';
           emptyBox.hidden = false;
           emptyBox.innerHTML =
             '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>' +
@@ -520,16 +619,25 @@
 
         if (!rows.length) {
           tableWrap.hidden = true;
+          tfoot.hidden = true;
+          tfoot.innerHTML = '';
           emptyBox.hidden = false;
           emptyBox.innerHTML =
             '<div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>' +
-            '<h3>Tidak ada penugasan yang cocok</h3><p>Coba kata kunci lain.</p>';
+            '<h3>Tidak ada penugasan yang cocok</h3><p>Coba ubah kata kunci atau filter.</p>';
           updateSelectionUi();
           return;
         }
 
         tableWrap.hidden = false;
         emptyBox.hidden = true;
+        tfoot.hidden = false;
+        tfoot.innerHTML =
+          '<tr>' +
+          '<td colspan="4">Jumlah total</td>' +
+          '<td class="num"><strong>' + formatNumber(totalJp) + '</strong></td>' +
+          '<td colspan="3" class="cell-muted">' + formatNumber(rows.length) + ' baris</td>' +
+          '</tr>';
         tbody.innerHTML = rows.map(function (row) {
           return '<tr>' +
             '<td class="select-col"><input type="checkbox" class="row-select" data-id="' + escapeHtml(row.id) + '"' +
@@ -699,6 +807,7 @@
           state.filter = data.filter;
           renderNoGuruAlert();
           renderFilters();
+          renderFieldFilters();
           render();
         } catch (error) {
           tableWrap.hidden = true;
@@ -920,10 +1029,32 @@
         state.filter.semester = semSelect.value;
         load();
       });
-      document.getElementById('pen-search').addEventListener('input', debounce(function (event) {
+      searchInput.addEventListener('input', debounce(function (event) {
         state.query = event.target.value.trim();
+        updateFilterResetUi();
         render();
       }, 160));
+
+      [
+        { select: filterGuruSelect, key: 'guru' },
+        { select: filterMapelSelect, key: 'mapel' },
+        { select: filterKelasSelect, key: 'kelas' },
+        { select: filterTugasSelect, key: 'tugas' }
+      ].forEach(function (item) {
+        item.select.addEventListener('change', function () {
+          state.fieldFilters[item.key] = item.select.value;
+          updateFilterResetUi();
+          render();
+        });
+      });
+
+      filterResetButton.addEventListener('click', function () {
+        state.fieldFilters = { guru: '', mapel: '', kelas: '', tugas: '' };
+        state.query = '';
+        searchInput.value = '';
+        renderFieldFilters();
+        render();
+      });
 
       load();
     })();
