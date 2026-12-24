@@ -112,7 +112,7 @@ Session aplikasi memakai token acak di URL (`&token=...`) yang juga disimpan di 
 
 **Bila memakai `DOMAIN` bukan `ANYONE`:** pastikan deployment tetap versi terbaru setelah `clasp push`/edit kode; menekan tombol deploy ulang tidak otomatis mengubah versi deployment yang sudah ada.
 
-**Embed di Google Sites:** gunakan **Insert → Embed → By URL** dan tempel URL `/exec`. Semua halaman memakai `<base target="_self">` sehingga navigasi tetap di dalam iframe; unduhan PDF membuka tab baru (`target="_blank"`).
+**Embed di Google Sites:** gunakan **Insert → Embed → By URL** dan tempel URL `/exec`. Semua halaman memakai `<base target="_top">` agar navigasi menu berjalan di sandbox Apps Script; saat terdeteksi di-embed, `Client.html` otomatis mengubah target menjadi `_self` supaya navigasi tetap di dalam iframe. Unduhan PDF membuka tab baru (`target="_blank"`).
 
 **Penting untuk unduhan:** PDF dibuat di Drive pemilik deployment. Agar Kepala Sekolah, TU, dan Guru dapat membuka tautan unduhan, bagikan folder `FOLDER_OUTPUT_ID` dan `FOLDER_ARSIP_ID` ke pengguna terkait (misalnya seluruh domain sekolah dengan akses Viewer), atau gunakan folder bersama yang sudah di-share.
 
