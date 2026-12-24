@@ -44,6 +44,7 @@
                 <th scope="col">Jabatan</th>
                 <th scope="col">Pangkat / Gol. Ruang</th>
                 <th scope="col" class="num">Max jam</th>
+                <th scope="col" class="num">Urutan cetak</th>
                 <th scope="col">Status</th>
                 <th scope="col" class="num">Aksi</th>
               </tr>
@@ -92,6 +93,11 @@
             <input id="guru-max" name="max_jam" class="input" type="number" min="1" max="60" step="1" value="24" required>
           </div>
           <div class="field">
+            <label for="guru-urutan">Urutan cetak SK</label>
+            <input id="guru-urutan" name="urutan_cetak" class="input" type="number" min="1" max="999" step="1" placeholder="Otomatis">
+            <span class="hint">Nomor urut kemunculan guru di dokumen SK. Kosongkan agar mengikuti urutan ID guru.</span>
+          </div>
+          <div class="field">
             <label>Status kepegawaian</label>
             <label class="checkbox" for="guru-aktif">
               <input id="guru-aktif" name="aktif" type="checkbox" checked>
@@ -136,6 +142,7 @@
       const jabatanInput = document.getElementById('guru-jabatan');
       const pangkatInput = document.getElementById('guru-pangkat');
       const maxInput = document.getElementById('guru-max');
+      const urutanInput = document.getElementById('guru-urutan');
       const activeInput = document.getElementById('guru-aktif');
 
       const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -160,6 +167,7 @@
             '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:90px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:100px;"></div></td>' +
+            '<td><div class="skeleton skeleton-line" style="width:34px;margin-left:auto;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:34px;margin-left:auto;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:64px;"></div></td>' +
             '<td><div class="skeleton skeleton-line" style="width:60px;margin-left:auto;"></div></td></tr>';
@@ -215,6 +223,7 @@
             '<td>' + (row.jabatan ? escapeHtml(row.jabatan) : '<span class="cell-muted">—</span>') + '</td>' +
             '<td>' + (row.pangkat_golongan ? escapeHtml(row.pangkat_golongan) : '<span class="cell-muted">—</span>') + '</td>' +
             '<td class="num">' + formatNumber(row.max_jam) + ' JP</td>' +
+            '<td class="num">' + (row.urutan_cetak ? formatNumber(row.urutan_cetak) : '<span class="cell-muted">Otomatis</span>') + '</td>' +
             '<td>' + statusChip + '</td>' +
             '<td><div class="table-actions">' +
             '<button type="button" class="icon-btn" data-action="edit" data-id="' + escapeHtml(row.guru_id) + '" aria-label="Ubah data ' + escapeHtml(row.nama) + '" title="Ubah">' + EDIT_ICON + '</button>' +
@@ -230,7 +239,9 @@
         idInput.classList.remove('is-invalid');
         nameInput.classList.remove('is-invalid');
         maxInput.classList.remove('is-invalid');
+        urutanInput.classList.remove('is-invalid');
         maxInput.value = '24';
+        urutanInput.value = '';
         activeInput.checked = true;
         idHint.textContent = 'ID otomatis, dapat disesuaikan saat menambah.';
         clearFormError();
@@ -262,6 +273,7 @@
         jabatanInput.value = row.jabatan;
         pangkatInput.value = row.pangkat_golongan;
         maxInput.value = row.max_jam;
+        urutanInput.value = row.urutan_cetak ? String(row.urutan_cetak) : '';
         activeInput.checked = row.aktif;
         openModal('guru-modal');
         window.setTimeout(function () { nameInput.focus(); }, 60);
@@ -290,17 +302,22 @@
         const guruId = idInput.value.trim();
         const nama = nameInput.value.trim();
         const maxJam = Number(maxInput.value);
+        const urutanRaw = urutanInput.value.trim();
+        const urutan = Number(urutanRaw);
+        const urutanValid = urutanRaw === '' || (isFinite(urutan) && urutan >= 1 && urutan <= 999 && Math.floor(urutan) === urutan);
 
         idInput.classList.toggle('is-invalid', !guruId);
         nameInput.classList.toggle('is-invalid', !nama);
         maxInput.classList.toggle('is-invalid', !isFinite(maxJam) || maxJam < 1 || maxJam > 60 || Math.floor(maxJam) !== maxJam);
+        urutanInput.classList.toggle('is-invalid', !urutanValid);
 
         if (!guruId) valid = false;
         if (!nama) valid = false;
         if (!isFinite(maxJam) || maxJam < 1 || maxJam > 60 || Math.floor(maxJam) !== maxJam) valid = false;
+        if (!urutanValid) valid = false;
 
         if (!valid) {
-          showFormError('Lengkapi ID, nama, dan maksimal jam (angka bulat 1–60).');
+          showFormError('Lengkapi ID, nama, dan maksimal jam (angka bulat 1–60). Urutan cetak harus angka bulat 1–999 atau dikosongkan.');
         }
         return valid;
       }
@@ -323,6 +340,7 @@
             jabatan: jabatanInput.value.trim(),
             pangkat_golongan: pangkatInput.value.trim(),
             max_jam: Number(maxInput.value),
+            urutan_cetak: urutanInput.value.trim() === '' ? '' : Number(urutanInput.value),
             aktif: activeInput.checked
           });
           closeModal('guru-modal');

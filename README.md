@@ -97,6 +97,8 @@ Di bawah daftar guru dicetak blok tanda tangan Kepala Sekolah dengan baris `Temp
 
 Nama, NIP, jabatan, dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`.
 
+Urutan blok guru di dokumen mengikuti kolom **Urutan cetak** di halaman Data Guru (angka bulat 1–999). Guru yang kolom urutannya kosong diletakkan setelah guru yang punya nomor, lalu diurutkan berdasarkan `guru_id` secara numerik. Kolom `urutan_cetak` ditambahkan otomatis ke Sheet `Guru` saat halaman Data Guru dibuka pertama kali setelah pembaruan.
+
 ## 4. Deploy Web App
 
 1. Di Apps Script, buka **Deploy → Manage deployments** lalu edit deployment yang dipakai (atau **New deployment → Web app**).
@@ -127,7 +129,7 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 
 ## 6. Alur kerja
 
-1. **Admin** menambah guru di halaman Data Guru (termasuk jabatan serta pangkat/golongan ruang), serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
+1. **Admin** menambah guru di halaman Data Guru (termasuk jabatan, pangkat/golongan ruang, dan urutan cetak SK), serta kelas dan mata pelajaran di halaman **Kelas & Mapel**.
 2. **Admin** menambah baris penugasan (guru × mapel × kelas × JP). Nilai mapel/kelas baru yang ditambahkan dari halaman Penugasan otomatis ikut tercatat di Sheet `Kelas` / `Mapel`. Tombol **Tambah massal** memungkinkan admin memilih beberapa kelas sekaligus untuk satu guru dan mapel; setiap kelas tersimpan sebagai satu baris penugasan. Halaman Penugasan menyediakan filter guru, mapel, kelas, dan tugas tambahan (plus pencarian teks dan tombol **Reset filter**), dan baris **Jumlah total** di bawah tabel menampilkan total JP dari baris yang sedang ditampilkan. Centang kotak baris (atau centang semua di header tabel) lalu klik **Hapus terpilih** untuk menghapus beberapa baris sekaligus.
 3. **Dashboard** menampilkan beban kerja. Status: hijau ≥ 24 JP, kuning 18–23 JP, merah < 18 JP. Angka JP pada `tugas_tambahan` ikut dihitung bila ditulis seperti `2 JP`.
 4. **Rekap** menampilkan ringkasan kelas, guru, mata pelajaran, dan total JP terinput untuk periode terpilih. Tombol **Export PDF** membuat PDF rekap lengkap (ringkasan + rekap per kelas, mapel, guru) dan menyimpannya ke `FOLDER_OUTPUT_ID` (atau Drive root bila folder belum diisi).

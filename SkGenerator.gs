@@ -42,9 +42,24 @@ function compareGuruId_(a, b) {
   return idA.localeCompare(idB, 'id');
 }
 
-function sortPenugasanByGuruId_(rows) {
+function guruOrderOf_(guruId, guruMap) {
+  var guru = guruMap ? guruMap[String(guruId || '').toUpperCase()] : null;
+  return guru ? numOr0_(guru.urutan_cetak) : 0;
+}
+
+function comparePrintOrder_(orderA, idA, orderB, idB) {
+  if (orderA && orderB && orderA !== orderB) return orderA - orderB;
+  if (orderA && !orderB) return -1;
+  if (!orderA && orderB) return 1;
+  return compareGuruId_(idA, idB);
+}
+
+function sortPenugasanByGuruId_(rows, guruMap) {
   return rows.slice().sort(function (a, b) {
-    var byId = compareGuruId_(a.guru_id, b.guru_id);
+    var byId = comparePrintOrder_(
+      guruOrderOf_(a.guru_id, guruMap), a.guru_id,
+      guruOrderOf_(b.guru_id, guruMap), b.guru_id
+    );
     if (byId !== 0) return byId;
     var byClass = String(a.kelas || '').localeCompare(String(b.kelas || ''), 'id');
     if (byClass !== 0) return byClass;
@@ -62,8 +77,8 @@ function cleanTugasTambahanLabel_(text) {
 function buildSkBlocks_(tahunAjaran, semester, rows) {
   ensureTable_('Guru');
   var source = rows || readPenugasanRows_(tahunAjaran, semester);
-  var sorted = sortPenugasanByGuruId_(source);
   var guruMap = buildGuruMap_();
+  var sorted = sortPenugasanByGuruId_(source, guruMap);
   var groups = {};
   var order = [];
 
@@ -76,6 +91,7 @@ function buildSkBlocks_(tahunAjaran, semester, rows) {
         nip: '',
         jabatan: '',
         pangkat_golongan: '',
+        urutan_cetak: 0,
         tugas_tambahan: [],
         rows: [],
         total_jp_mengajar: 0,
@@ -103,19 +119,21 @@ function buildSkBlocks_(tahunAjaran, semester, rows) {
       block.nip = guru.nip || '';
       block.jabatan = guru.jabatan || '';
       block.pangkat_golongan = guru.pangkat_golongan || '';
+      block.urutan_cetak = guru.urutan_cetak || 0;
     }
     block.tugas_tambahan_text = block.tugas_tambahan.join(', ');
     block.total_jp = block.total_jp_mengajar + block.total_jp_tambahan;
     return block;
   }).sort(function (a, b) {
-    return compareGuruId_(a.guru_id, b.guru_id);
+    return comparePrintOrder_(a.urutan_cetak, a.guru_id, b.urutan_cetak, b.guru_id);
   });
 }
 
 function buildSkPreview_(tahunAjaran, semester) {
+  var guruMap = buildGuruMap_();
   var rows = readPenugasanRows_(tahunAjaran, semester);
   var blocks = buildSkBlocks_(tahunAjaran, semester, rows);
-  var sortedRows = sortPenugasanByGuruId_(rows);
+  var sortedRows = sortPenugasanByGuruId_(rows, guruMap);
 
   return {
     tahunAjaran: tahunAjaran,

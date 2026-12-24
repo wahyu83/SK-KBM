@@ -42,7 +42,7 @@ var NAV_ITEMS = [
 
 var SHEET_SCHEMA = {
   Users: ['email', 'nama', 'password', 'role', 'guru_id', 'aktif', 'updated_at'],
-  Guru: ['guru_id', 'nip', 'nama', 'jabatan', 'pangkat_golongan', 'max_jam', 'aktif'],
+  Guru: ['guru_id', 'nip', 'nama', 'jabatan', 'pangkat_golongan', 'max_jam', 'aktif', 'urutan_cetak'],
   Kelas: ['nama'],
   Mapel: ['nama'],
   Penugasan: ['id', 'guru_id', 'nama_guru', 'mapel', 'kelas', 'jp', 'tugas_tambahan', 'tahun_ajaran', 'semester', 'catatan'],

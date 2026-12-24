@@ -11,6 +11,7 @@ function normalizeGuru_(row) {
     pangkat_golongan: trimmed_(row.pangkat_golongan),
     max_jam: numOr0_(row.max_jam) || 24,
     aktif: normBool_(row.aktif),
+    urutan_cetak: numOr0_(row.urutan_cetak),
     _row: row._row
   };
 }
@@ -18,6 +19,9 @@ function normalizeGuru_(row) {
 function listGuru_() {
   requireRole_(['ADMIN_KURIKULUM', 'KEPALA_SEKOLAH']);
   return readTable_('Guru').map(normalizeGuru_).sort(function (a, b) {
+    if (a.urutan_cetak && b.urutan_cetak && a.urutan_cetak !== b.urutan_cetak) return a.urutan_cetak - b.urutan_cetak;
+    if (a.urutan_cetak && !b.urutan_cetak) return -1;
+    if (!a.urutan_cetak && b.urutan_cetak) return 1;
     return a.nama.localeCompare(b.nama, 'id');
   });
 }
@@ -37,7 +41,7 @@ function getGuruPageData() {
 
 /**
  * Simpan guru baru atau perubahan data guru.
- * Payload: { guru_id, nip, nama, max_jam, aktif, mode: 'create'|'edit' }
+ * Payload: { guru_id, nip, nama, jabatan, pangkat_golongan, max_jam, aktif, urutan_cetak, mode: 'create'|'edit' }
  */
 function saveGuru(payload) {
   var session = requireRole_(['ADMIN_KURIKULUM']);
@@ -51,6 +55,14 @@ function saveGuru(payload) {
   var guruId = trimmed_(payload.guru_id).toUpperCase();
   var maxJam = Number(payload.max_jam);
   var aktif = payload.aktif !== false;
+  var urutanRaw = trimmed_(payload.urutan_cetak);
+  var urutanCetak = '';
+  if (urutanRaw !== '') {
+    urutanCetak = Number(urutanRaw);
+    if (!isFinite(urutanCetak) || urutanCetak < 1 || urutanCetak > 999 || Math.floor(urutanCetak) !== urutanCetak) {
+      throw new Error('Urutan cetak harus berupa angka bulat 1 sampai 999, atau kosongkan untuk otomatis.');
+    }
+  }
 
   if (!nama) throw new Error('Nama guru wajib diisi.');
   if (!isFinite(maxJam) || maxJam < 1 || maxJam > 60 || Math.floor(maxJam) !== maxJam) {
@@ -74,7 +86,8 @@ function saveGuru(payload) {
       jabatan: jabatan,
       pangkat_golongan: pangkatGolongan,
       max_jam: maxJam,
-      aktif: aktif
+      aktif: aktif,
+      urutan_cetak: urutanCetak
     });
 
     logAktivitas_(session.email, 'TAMBAH_GURU', guruId + ' · ' + nama);
@@ -91,7 +104,8 @@ function saveGuru(payload) {
     jabatan: jabatan,
     pangkat_golongan: pangkatGolongan,
     max_jam: maxJam,
-    aktif: aktif
+    aktif: aktif,
+    urutan_cetak: urutanCetak
   });
 
   // Jaga nama_guru pada baris penugasan tetap sinkron.
