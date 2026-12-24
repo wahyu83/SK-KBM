@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <base target="_self">
+  <base target="_top">
   <meta charset="utf-8">
   <?!= include('Styles') ?>
   <style>
@@ -125,7 +125,7 @@
         api('login', email, password).then(function (result) {
           if (result && result.ok) {
             storeSessionToken(result.token);
-            window.location.href = result.redirect || appPath('dashboard');
+            navigateTo(result.redirect || appPath('dashboard'));
             return;
           }
           setBusy(submitButton, false);
@@ -142,7 +142,7 @@
         api('resumeSession').then(function (result) {
           if (result && result.ok) {
             if (result.token) storeSessionToken(result.token);
-            window.location.href = result.redirect;
+            navigateTo(result.redirect);
             return;
           }
           clearSessionToken();

@@ -44,6 +44,35 @@
 
     if (sessionToken) writeStoredToken(sessionToken);
 
+    window.isEmbedded = function () {
+      try {
+        var origins = window.location.ancestorOrigins;
+        if (!origins || !origins.length) return false;
+        for (var i = 0; i < origins.length; i++) {
+          var origin = origins[i] || '';
+          if (origin.indexOf('script.google.com') === -1 && origin.indexOf('googleusercontent.com') === -1) return true;
+        }
+        return false;
+      } catch (err) {
+        return false;
+      }
+    };
+
+    window.navigateTo = function (url) {
+      if (!window.isEmbedded()) {
+        try {
+          window.top.location.href = url;
+          return;
+        } catch (err) {}
+      }
+      window.location.href = url;
+    };
+
+    if (window.isEmbedded()) {
+      var baseEl = document.querySelector('base');
+      if (baseEl) baseEl.setAttribute('target', '_self');
+    }
+
     window.$ = function (selector, root) {
       return (root || document).querySelector(selector);
     };
@@ -284,10 +313,10 @@
         if (!confirmed) return;
         api('logout').then(function () {
           clearSessionToken();
-          window.location.href = appPath('login');
+          navigateTo(appPath('login'));
         }).catch(function () {
           clearSessionToken();
-          window.location.href = appPath('login');
+          navigateTo(appPath('login'));
         });
       });
     };
