@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Upload SK bertanda tangan</h2>
+    <p class="sub">Unggah PDF SK yang sudah ditandatangani. File draft lama tetap disimpan; versi signed menjadi berkas final.</p>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-head bordered">
+      <div>
+        <div class="panel-title">Form unggahan</div>
+        <div class="panel-sub">PDF maksimal 10 MB. Pengunggah: {{ uploaded_by }}</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      <form id="upload-form" method="post" action="/upload" enctype="multipart/form-data">
+        {% if has_drafts %}
+        <div class="field mb-18">
+          <label for="upload-draft">Pilih draft SK (opsional)</label>
+          <select id="upload-draft" name="draft_id" class="select">
+            <option value="">— Isi manual —</option>
+            {% for d in drafts %}
+            <option value="{{ d.id }}"
+              data-nomor="{{ d.nomor_sk }}"
+              data-ta="{{ d.tahun_ajaran }}"
+              data-semester="{{ d.semester }}"
+              data-jenis="{{ d.jenis }}"
+              data-tanggal="{{ d.tanggal_sk }}"
+              data-catatan="">
+              {{ d.option_label }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="form-grid">
+          <div class="field col-span-2">
+            <label for="upload-nomor">Nomor SK</label>
+            <input id="upload-nomor" name="nomor_sk" class="input" maxlength="80" value="{{ next_nomor }}" required>
+          </div>
+          <div class="field">
+            <label for="upload-ta">Tahun ajaran</label>
+            <input id="upload-ta" name="tahun_ajaran" class="input" list="ta-options" maxlength="9" required placeholder="2026/2027">
+            <datalist id="ta-options">
+              {% for ta in options_ta %}<option value="{{ ta }}"></option>{% endfor %}
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="upload-semester">Semester</label>
+            <select id="upload-semester" name="semester" class="select">
+              {% for opt in options_sem %}
+              <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="upload-jenis">Jenis SK</label>
+            <select id="upload-jenis" name="jenis" class="select">
+              {% for opt in options_jenis %}
+              <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="upload-tanggal">Tanggal SK</label>
+            <input id="upload-tanggal" name="tanggal_sk" class="input" type="date" value="{{ today }}" required>
+          </div>
+          <div class="field col-span-2">
+            <label for="upload-catatan">Catatan</label>
+            <textarea id="upload-catatan" name="catatan" class="textarea" maxlength="300" rows="2" placeholder="Opsional"></textarea>
+          </div>
+          <div class="field col-span-2">
+            <label for="upload-file">File PDF bertanda tangan</label>
+            <label class="dropzone" id="dropzone" for="upload-file">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <strong>Seret file ke sini atau klik untuk memilih</strong>
+              <span>PDF · maksimal 10 MB</span>
+              <input id="upload-file" name="file" type="file" accept="application/pdf,.pdf" required>
+            </label>
+            <div id="file-chip-wrap" style="margin-top: 10px;"></div>
+          </div>
+        </div>
+        <div style="margin-top: 16px;">
+          <button type="submit" class="btn btn-primary">Unggah SK</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Panduan singkat</div>
+        <div class="panel-sub">Alur arsip SK bertanda tangan.</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="alert alert-info mb-18">
+        <div>
+          <strong>Empat langkah</strong>
+          <ol>
+            <li>Buat dan cetak PDF dari menu Cetak SK.</li>
+            <li>Tandatangani dokumen oleh Kepala Sekolah.</li>
+            <li>Pindai dokumen menjadi PDF maksimal 10 MB.</li>
+            <li>Unggah melalui form ini; status arsip berubah menjadi SIGNED.</li>
+          </ol>
+        </div>
+      </div>
+      <p style="color: var(--muted); font-size: 0.85rem;">Bila nomor SK + tahun ajaran + semester sudah ada di arsip, baris tersebut diperbarui. File draft lama tetap tersimpan sebagai <code>file_key</code>, sedangkan <code>signed_file_key</code> diutamakan untuk unduhan final.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

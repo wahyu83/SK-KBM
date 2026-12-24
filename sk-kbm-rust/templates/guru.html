@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Data guru</h2>
+    <p class="sub">{{ guru.len() }} guru terdaftar. Nama, NIP, jabatan, dan pangkat dipakai pada dokumen SK.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" data-open-modal="guru-import-modal">Upload Excel</button>
+    <button type="button" class="btn btn-primary" data-open-modal="guru-modal" data-new-guru data-next-id="{{ next_id }}">Tambah guru</button>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head bordered">
+    <div class="search-field" style="max-width: 320px; width: 100%;">
+      <label class="visually-hidden" for="guru-search">Cari guru</label>
+      <input id="guru-search" class="input" type="search" placeholder="Cari nama, NIP, ID..." data-table-search="guru-table">
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if guru.len() > 0 %}
+    <div class="table-wrap">
+      <table id="guru-table">
+        <thead>
+          <tr>
+            <th>Guru</th>
+            <th>NIP / NUPTK</th>
+            <th>Jabatan</th>
+            <th>Pangkat / Gol. Ruang</th>
+            <th>Max jam</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in guru %}
+          <tr data-search="{{ g.nama }} {{ g.nip }} {{ g.guru_id }} {{ g.jabatan }} {{ g.pangkat_golongan }}">
+            <td>
+              <div class="cell-strong">{{ g.nama }}</div>
+              <div class="row-sub">{{ g.guru_id }}</div>
+            </td>
+            <td>{% if g.nip.as_str() != "" %}{{ g.nip }}{% else %}<span class="cell-muted">Belum diisi</span>{% endif %}</td>
+            <td>{% if g.jabatan.as_str() != "" %}{{ g.jabatan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+            <td>{% if g.pangkat_golongan.as_str() != "" %}{{ g.pangkat_golongan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+            <td class="num">{{ g.max_jam }} JP</td>
+            <td>
+              {% if g.aktif %}
+              <span class="chip chip-success">Aktif</span>
+              {% else %}
+              <span class="chip chip-neutral">Nonaktif</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-secondary" data-open-modal="guru-modal" data-edit-guru
+                  data-guru-id="{{ g.guru_id }}" data-nip="{{ g.nip }}" data-nama="{{ g.nama }}"
+                  data-jabatan="{{ g.jabatan }}" data-pangkat="{{ g.pangkat_golongan }}"
+                  data-max-jam="{{ g.max_jam }}" data-aktif="{% if g.aktif %}1{% else %}0{% endif %}">Edit</button>
+                <form method="post" action="/guru/delete" class="inline-form" data-confirm="Hapus data guru?" data-confirm-message="Data guru {{ g.nama }} akan dihapus permanen." data-confirm-label="Hapus" data-confirm-tone="danger">
+                  <input type="hidden" name="guru_id" value="{{ g.guru_id }}">
+                  <button type="submit" class="btn btn-sm btn-danger-soft">Hapus</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <h3>Belum ada data guru</h3>
+      <p>Tambahkan guru terlebih dahulu sebelum membuat penugasan.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<dialog class="modal" id="guru-import-modal">
+  <form method="post" action="/guru/import" enctype="multipart/form-data">
+    <div class="modal-head">
+      <h2 class="modal-title">Upload massal data guru</h2>
+      <p class="modal-sub">Unggah file Excel (.xlsx atau .xls). Baris pertama harus berisi nama kolom.</p>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info mb-18">
+        <div>
+          <strong>Format kolom Excel</strong>
+          <p style="margin: 6px 0 0;">Kolom wajib: <code>nama</code>. Kolom opsional: <code>guru_id</code>, <code>nip</code>, <code>jabatan</code>, <code>pangkat_golongan</code> (atau <code>pangkat</code>), <code>max_jam</code>, <code>aktif</code>.</p>
+          <p style="margin: 6px 0 0;">Bila <code>guru_id</code> sudah ada, data guru tersebut diperbarui; bila kosong, ID dibuat otomatis. Nilai <code>aktif</code> menerima TRUE/FALSE, YA/TIDAK, atau 1/0.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="guru-import-file">File Excel</label>
+        <input id="guru-import-file" name="file" class="input" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
+        <span class="hint">Maksimal 5 MB. Hanya sheet pertama yang dibaca.</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="guru-import-modal">Batal</button>
+      <button type="submit" class="btn btn-primary">Upload dan import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="guru-modal">
+  <form id="guru-form" method="post" action="/guru">
+    <input type="hidden" name="mode" id="guru-mode" value="create">
+    <div class="modal-head">
+      <h2 class="modal-title" id="guru-modal-title">Tambah guru</h2>
+      <p class="modal-sub">ID guru tidak dapat diubah saat edit agar relasi penugasan tetap aman.</p>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="guru-id">ID guru</label>
+          <input id="guru-id" name="guru_id" class="input" maxlength="20" value="{{ next_id }}">
+        </div>
+        <div class="field">
+          <label for="guru-nip">NIP / NUPTK</label>
+          <input id="guru-nip" name="nip" class="input" maxlength="40" placeholder="Opsional">
+        </div>
+        <div class="field col-span-2">
+          <label for="guru-nama">Nama lengkap</label>
+          <input id="guru-nama" name="nama" class="input" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label for="guru-jabatan">Jabatan</label>
+          <input id="guru-jabatan" name="jabatan" class="input" maxlength="120" placeholder="Contoh: Guru Ahli Madya">
+        </div>
+        <div class="field">
+          <label for="guru-pangkat">Pangkat / Golongan ruang</label>
+          <input id="guru-pangkat" name="pangkat_golongan" class="input" maxlength="120" placeholder="Contoh: Pembina TK.1, IV/b">
+        </div>
+        <div class="field">
+          <label for="guru-max-jam">Maksimal jam per minggu</label>
+          <input id="guru-max-jam" name="max_jam" class="input" type="number" min="1" max="60" value="24" required>
+        </div>
+        <div class="field" style="justify-content: center;">
+          <label class="checkbox">
+            <input type="checkbox" id="guru-aktif" name="aktif" value="1" checked>
+            <span>Aktif dan dapat diberi penugasan</span>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="guru-modal">Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan guru</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

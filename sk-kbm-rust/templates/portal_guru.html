@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+{% if !linked %}
+<div class="page-header">
+  <div>
+    <h2>Portal Guru</h2>
+    <p class="sub">{{ profile_nama }} · {{ email }}</p>
+  </div>
+</div>
+<div class="alert alert-warning mb-18">
+  <div>
+    <strong>Akun belum tertaut ke data guru</strong>
+    <p>{{ message }}</p>
+  </div>
+</div>
+{% else %}
+<div class="page-header">
+  <div>
+    <h2>Portal Guru</h2>
+    <p class="sub">Lihat penugasan mengajar dan unduh SK bertanda tangan Anda.</p>
+  </div>
+  {% if periods.len() > 0 %}
+  <div class="page-actions" style="display: flex; gap: 6px; flex-wrap: wrap;">
+    {% for p in periods %}
+    <a class="btn btn-sm {% if p.selected %}btn-primary{% else %}btn-ghost{% endif %}" href="/portal?tahun_ajaran={{ p.tahun_ajaran }}&semester={{ p.semester }}">{{ p.label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<section class="panel mb-18">
+  <div class="panel-body">
+    <div class="portal-hero">
+      <div>
+        <h2>{{ profile_nama }}</h2>
+        <p class="portal-sub">{{ profile_guru_id }}{% if profile_nip.as_str() != "" %} · NIP {{ profile_nip }}{% else %} · NIP belum diisi{% endif %} · {{ email }}</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span class="chip chip-{{ status }}">{{ status_label }}</span>
+        <span class="chip chip-neutral">Maks. {{ profile_max_jam }} JP</span>
+      </div>
+    </div>
+    <div class="portal-metrics">
+      <div class="portal-metric"><strong>{{ jp_mengajar }}</strong><span>JP mengajar</span></div>
+      <div class="portal-metric"><strong>{{ jp_tambahan }}</strong><span>JP tambahan</span></div>
+      <div class="portal-metric"><strong>{{ total_jp }}</strong><span>Total JP</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel mb-18">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Penugasan mengajar</div>
+      <div class="panel-sub">{{ active_ta }} · Semester {{ active_sem }} · {{ total_baris }} baris</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if assignments.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Mapel</th><th>Kelas</th><th>JP</th><th>Tugas tambahan</th><th>Catatan</th></tr>
+        </thead>
+        <tbody>
+          {% for row in assignments %}
+          <tr>
+            <td class="cell-strong">{{ row.mapel }}</td>
+            <td>{{ row.kelas }}</td>
+            <td class="num">{{ row.jp }}</td>
+            <td>{% if row.tugas_tambahan.as_str() != "" %}{{ row.tugas_tambahan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+            <td>{% if row.catatan.as_str() != "" %}{{ row.catatan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <h3>Belum ada penugasan</h3>
+      <p>Belum ada penugasan untuk periode ini. Hubungi Admin Kurikulum.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">SK final</div>
+      <div class="panel-sub">Hanya SK berstatus SIGNED yang dapat diunduh.</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if has_sk %}
+    <div class="activity-list">
+      {% for sk in sk_list %}
+      <div class="activity-item">
+        <div class="activity-main">
+          <strong>{{ sk.nomor_sk }}</strong>
+          <span>{{ sk.jenis_label }} · {{ sk.tanggal_sk }}</span>
+        </div>
+        <a class="btn btn-sm btn-primary" href="{{ sk.download_url }}">Unduh</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+      <p>Belum ada SK bertanda tangan untuk periode ini. Hubungi Tata Usaha setelah dokumen ditandatangani.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sk_kbm
+      POSTGRES_USER: sk_kbm
+      POSTGRES_PASSWORD: sk_kbm
+    ports:
+      - "5433:5432"
+    volumes:
+      - sk_kbm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sk_kbm -d sk_kbm"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sk_kbm:sk_kbm@db:5432/sk_kbm
+      BIND_ADDR: 0.0.0.0:8080
+      STORAGE_DIR: /app/storage
+      SESSION_TTL_HOURS: 24
+      COOKIE_SECURE: "false"
+    ports:
+      - "8080:8080"
+    volumes:
+      - sk_kbm_storage:/app/storage
+
+volumes:
+  sk_kbm_pgdata:
+  sk_kbm_storage:

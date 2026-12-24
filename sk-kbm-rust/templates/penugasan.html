@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Data penugasan</h2>
+    <p class="sub">Periode {{ tahun_ajaran }} · Semester {{ semester }} · {{ total_baris }} baris · {{ total_jp }} JP</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" data-open-modal="pen-bulk-modal"{% if no_active_guru %} disabled{% endif %}>Input massal</button>
+    <button type="button" class="btn btn-primary" data-open-modal="pen-modal" data-new-pen data-ta="{{ tahun_ajaran }}" data-sem="{{ semester }}"{% if no_active_guru %} disabled{% endif %}>Tambah penugasan</button>
+  </div>
+</div>
+
+{% if no_active_guru %}
+<div class="alert alert-danger mb-18">
+  <div>
+    <strong>Belum ada guru aktif</strong>
+    <p>Tambahkan atau aktifkan guru di menu Data Guru sebelum membuat penugasan.</p>
+  </div>
+</div>
+{% endif %}
+
+<form method="get" action="/penugasan" class="filters mb-18">
+  <div class="field">
+    <label for="pen-ta">Tahun ajaran</label>
+    <select id="pen-ta" name="tahun_ajaran" class="select" data-auto-submit>
+      {% for ta in options.tahun_ajaran %}
+      <option value="{{ ta }}"{% if ta.as_str() == tahun_ajaran.as_str() %} selected{% endif %}>{{ ta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="pen-semester">Semester</label>
+    <select id="pen-semester" name="semester" class="select" data-auto-submit>
+      {% for opt in options_sem %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field" style="flex: 1 1 260px;">
+    <label for="pen-query">Cari</label>
+    <input id="pen-query" name="query" class="input" type="search" value="{{ query }}" placeholder="Guru, mapel, kelas, tugas tambahan...">
+  </div>
+  <button type="submit" class="btn btn-secondary">Terapkan</button>
+</form>
+
+<section class="panel">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Daftar penugasan</div>
+      <div class="panel-sub">{{ rows.len() }} baris ditampilkan · total {{ total_jp }} JP</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if rows.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Guru</th>
+            <th>Mapel</th>
+            <th>Kelas</th>
+            <th>JP</th>
+            <th>Tugas tambahan</th>
+            <th>Catatan</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <div class="cell-strong">{{ row.nama_guru }}</div>
+              <div class="row-sub">{{ row.guru_id }}</div>
+            </td>
+            <td>{{ row.mapel }}</td>
+            <td>{{ row.kelas }}</td>
+            <td class="num">{{ row.jp }}</td>
+            <td>{% if row.tugas_tambahan.as_str() != "" %}{{ row.tugas_tambahan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+            <td>{% if row.catatan.as_str() != "" %}{{ row.catatan }}{% else %}<span class="cell-muted">—</span>{% endif %}</td>
+            <td>
+              <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-secondary" data-open-modal="pen-modal" data-edit-pen
+                  data-id="{{ row.id }}" data-guru-id="{{ row.guru_id }}" data-mapel="{{ row.mapel }}"
+                  data-kelas="{{ row.kelas }}" data-jp="{{ row.jp }}" data-tugas-tambahan="{{ row.tugas_tambahan }}"
+                  data-tahun-ajaran="{{ row.tahun_ajaran }}" data-semester="{{ row.semester }}" data-catatan="{{ row.catatan }}">Edit</button>
+                <form method="post" action="/penugasan/delete" class="inline-form" data-confirm="Hapus baris penugasan?" data-confirm-message="{{ row.nama_guru }} · {{ row.mapel }} · {{ row.kelas }} akan dihapus." data-confirm-label="Hapus" data-confirm-tone="danger">
+                  <input type="hidden" name="id" value="{{ row.id }}">
+                  <button type="submit" class="btn btn-sm btn-danger-soft">Hapus</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <h3>Belum ada penugasan</h3>
+      <p>Belum ada baris penugasan untuk filter yang dipilih.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<dialog class="modal" id="pen-modal">
+  <form id="pen-form" method="post" action="/penugasan">
+    <input type="hidden" name="mode" id="pen-mode" value="create">
+    <input type="hidden" name="id" id="pen-id" value="">
+    <div class="modal-head">
+      <h2 class="modal-title" id="pen-modal-title">Tambah penugasan</h2>
+      <p class="modal-sub">Isi tugas tambahan dengan angka dan satuan JP bila ingin dihitung pada beban kerja.</p>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="pen-guru">Guru</label>
+          <select id="pen-guru" name="guru_id" class="select" required>
+            <option value="">Pilih guru</option>
+            {% for g in options.guru %}
+            <option value="{{ g.guru_id }}">{{ g.nama }} ({{ g.guru_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="pen-mapel">Mata pelajaran</label>
+          <input id="pen-mapel" name="mapel" class="input" list="mapel-options" maxlength="80" required placeholder="Contoh: Bahasa Inggris">
+          <datalist id="mapel-options">
+            {% for m in options.mapel %}<option value="{{ m }}"></option>{% endfor %}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="pen-kelas">Kelas</label>
+          <input id="pen-kelas" name="kelas" class="input" list="kelas-options" maxlength="60" required placeholder="Contoh: X RPL 1">
+          <datalist id="kelas-options">
+            {% for k in options.kelas %}<option value="{{ k }}"></option>{% endfor %}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="pen-jp">Jumlah JP per minggu</label>
+          <input id="pen-jp" name="jp" class="input" type="number" min="1" max="40" value="2" required>
+        </div>
+        <div class="field">
+          <label for="pen-ta-input">Tahun ajaran</label>
+          <input id="pen-ta-input" name="tahun_ajaran" class="input" value="{{ tahun_ajaran }}" placeholder="2026/2027" required>
+        </div>
+        <div class="field">
+          <label for="pen-semester-input">Semester</label>
+          <select id="pen-semester-input" name="semester" class="select">
+            <option value="1"{% if semester.as_str() == "1" %} selected{% endif %}>1 · Ganjil</option>
+            <option value="2"{% if semester.as_str() == "2" %} selected{% endif %}>2 · Genap</option>
+          </select>
+        </div>
+        <div class="field col-span-2">
+          <label for="pen-tugas">Tugas tambahan</label>
+          <input id="pen-tugas" name="tugas_tambahan" class="input" maxlength="200" placeholder="Contoh: Wali Kelas X RPL 1 (2 JP)">
+        </div>
+        <div class="field col-span-2">
+          <label for="pen-catatan">Catatan</label>
+          <textarea id="pen-catatan" name="catatan" class="textarea" maxlength="300" rows="2"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="pen-modal">Batal</button>
+      <button type="submit" class="btn btn-primary"{% if no_active_guru %} disabled{% endif %}>Simpan penugasan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="pen-bulk-modal">
+  <form id="pen-bulk-form" method="post" action="/penugasan/bulk">
+    <div class="modal-head">
+      <h2 class="modal-title">Input penugasan massal</h2>
+      <p class="modal-sub">Pilih guru, mata pelajaran, dan jumlah JP, lalu centang beberapa kelas sekaligus.</p>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="pen-bulk-guru">Guru</label>
+          <select id="pen-bulk-guru" name="guru_id" class="select" required>
+            <option value="">Pilih guru</option>
+            {% for g in options.guru %}
+            <option value="{{ g.guru_id }}">{{ g.nama }} ({{ g.guru_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="pen-bulk-mapel">Mata pelajaran</label>
+          <input id="pen-bulk-mapel" name="mapel" class="input" list="mapel-options" maxlength="80" required placeholder="Contoh: Bahasa Inggris">
+        </div>
+        <div class="field">
+          <label for="pen-bulk-jp">Jumlah JP per minggu (per kelas)</label>
+          <input id="pen-bulk-jp" name="jp" class="input" type="number" min="1" max="40" value="2" required>
+        </div>
+        <div class="field">
+          <label for="pen-bulk-ta-input">Tahun ajaran</label>
+          <input id="pen-bulk-ta-input" name="tahun_ajaran" class="input" value="{{ tahun_ajaran }}" placeholder="2026/2027" required>
+        </div>
+        <div class="field">
+          <label for="pen-bulk-semester-input">Semester</label>
+          <select id="pen-bulk-semester-input" name="semester" class="select">
+            <option value="1"{% if semester.as_str() == "1" %} selected{% endif %}>1 · Ganjil</option>
+            <option value="2"{% if semester.as_str() == "2" %} selected{% endif %}>2 · Genap</option>
+          </select>
+        </div>
+        <div class="field col-span-2">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <label style="margin:0;">Kelas</label>
+            <div class="table-actions">
+              <span class="hint" id="pen-bulk-kelas-count">Belum ada kelas dipilih</span>
+              {% if options.kelas.len() > 0 %}
+              <button type="button" class="btn btn-sm btn-secondary" id="pen-bulk-toggle-all">Pilih semua</button>
+              {% endif %}
+            </div>
+          </div>
+          {% if options.kelas.len() > 0 %}
+          <div style="display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);">
+            {% for k in options.kelas %}
+            <label class="checkbox" style="margin:0;">
+              <input type="checkbox" name="kelas" value="{{ k }}" data-bulk-kelas>
+              <span>{{ k }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="hint">Belum ada kelas terdaftar. Tambahkan nama kelas di kolom di bawah.</div>
+          {% endif %}
+          <input id="pen-bulk-kelas-baru" name="kelas_baru" class="input" maxlength="2000" placeholder="Kelas baru tambahan, pisahkan dengan koma (opsional)">
+          <span class="hint">Kelas yang sudah memiliki penugasan yang sama untuk guru ini akan dilewati.</span>
+        </div>
+        <div class="field col-span-2">
+          <label for="pen-bulk-catatan">Catatan</label>
+          <textarea id="pen-bulk-catatan" name="catatan" class="textarea" maxlength="300" rows="2" placeholder="Opsional, berlaku untuk semua baris"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="pen-bulk-modal">Batal</button>
+      <button type="submit" class="btn btn-primary"{% if no_active_guru %} disabled{% endif %}>Simpan penugasan massal</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

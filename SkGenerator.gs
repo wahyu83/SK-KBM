@@ -1,6 +1,6 @@
 /**
- * Generator SK KBM: salin template Docs, ganti placeholder, ekspor PDF,
- * dan catat hasil ke Sheet ArsipDSO.
+ * Generator SK KBM: menyusun PDF per guru, mencatat hasil
+ * ke Sheet ArsipDSO.
  */
 
 function buildNextNomorSK_(dateValue) {
@@ -23,17 +23,28 @@ function buildNextNomorSK_(dateValue) {
 
 function buildSettingsReady_() {
   return {
-    template: !!getSetting_('TEMPLATE_DOCS_ID'),
     folderOutput: !!getSetting_('FOLDER_OUTPUT_ID'),
     folderArsip: !!getSetting_('FOLDER_ARSIP_ID'),
     school: !!getSetting_('NAMA_SEKOLAH'),
-    kepsek: !!getSetting_('NAMA_KEPSEK')
+    kepsek: !!getSetting_('NAMA_KEPSEK') && !!getSetting_('NIP_KEPSEK')
   };
+}
+
+function compareGuruId_(a, b) {
+  var idA = trimmed_(a).toUpperCase();
+  var idB = trimmed_(b).toUpperCase();
+  var matchA = idA.match(/^(.*?)(\d+)$/);
+  var matchB = idB.match(/^(.*?)(\d+)$/);
+  if (matchA && matchB && matchA[1] === matchB[1]) {
+    var diff = Number(matchA[2]) - Number(matchB[2]);
+    if (diff !== 0) return diff;
+  }
+  return idA.localeCompare(idB, 'id');
 }
 
 function sortPenugasanByGuruId_(rows) {
   return rows.slice().sort(function (a, b) {
-    var byId = String(a.guru_id || '').localeCompare(String(b.guru_id || ''), 'id');
+    var byId = compareGuruId_(a.guru_id, b.guru_id);
     if (byId !== 0) return byId;
     var byClass = String(a.kelas || '').localeCompare(String(b.kelas || ''), 'id');
     if (byClass !== 0) return byClass;
@@ -97,7 +108,7 @@ function buildSkBlocks_(tahunAjaran, semester, rows) {
     block.total_jp = block.total_jp_mengajar + block.total_jp_tambahan;
     return block;
   }).sort(function (a, b) {
-    return String(a.guru_id || '').localeCompare(String(b.guru_id || ''), 'id');
+    return compareGuruId_(a.guru_id, b.guru_id);
   });
 }
 
@@ -124,8 +135,8 @@ function buildSkPreview_(tahunAjaran, semester) {
     blocks: blocks.slice(0, 6).map(function (block) {
       return {
         guru_id: block.guru_id,
-        nama_guru: block.nama_guru,
         nip: block.nip,
+        nama_guru: block.nama_guru,
         jabatan: block.jabatan,
         pangkat_golongan: block.pangkat_golongan,
         tugas_tambahan: block.tugas_tambahan_text,
@@ -170,155 +181,324 @@ function getNextNomorSK() {
   return { nomor: buildNextNomorSK_(new Date()) };
 }
 
-function replacePlaceholder_(body, key, value) {
-  body.replaceText('\\{\\{' + key + '\\}\\}', String(value === undefined || value === null ? '' : value));
-}
-
-function getSemesterText_(semester) {
-  return normalizeSemester_(semester) === '1' ? 'Ganjil' : 'Genap';
-}
-
-function buildSkFooterLine_(tahunAjaran, semester) {
-  var schoolName = getSetting_('NAMA_SEKOLAH') || 'SMK';
-  return 'Semester ' + getSemesterText_(semester) + ' · Tahun Pelajaran ' + tahunAjaran + ' · ' + schoolName;
-}
-
-function applySkFooter_(doc, payload) {
-  var schoolName = getSetting_('NAMA_SEKOLAH') || 'SMK';
-  var placeholderValues = {
-    nomor_sk: payload.nomorSk,
-    tahun_ajaran: payload.tahunAjaran,
-    semester: payload.semester,
-    semester_text: getSemesterText_(payload.semester),
-    tanggal: formatTanggalIndonesia_(payload.tanggal),
-    nama_sekolah: schoolName,
-    nama_kepsek: getSetting_('NAMA_KEPSEK'),
-    nip_kepsek: getSetting_('NIP_KEPSEK')
-  };
-
-  var footer = doc.getFooter();
-  if (footer) {
-    Object.keys(placeholderValues).forEach(function (key) {
-      replacePlaceholder_(footer, key, placeholderValues[key]);
-    });
-    var existingText = footer.getText() || '';
-    if (existingText.indexOf(payload.tahunAjaran) === -1 || existingText.indexOf(schoolName) === -1) {
-      insertSkFooterParagraph_(footer, buildSkFooterLine_(payload.tahunAjaran, payload.semester));
-    }
-    return footer;
-  }
-
-  footer = doc.addFooter();
-  insertSkFooterParagraph_(footer, buildSkFooterLine_(payload.tahunAjaran, payload.semester));
-  return footer;
-}
-
-function insertSkFooterParagraph_(footer, text) {
-  var paragraph = footer.insertParagraph(0, text);
-  paragraph.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  paragraph.setSpacingBefore(0);
-  paragraph.editAsText().setFontSize(8).setForegroundColor('#7F5F4B');
-  return paragraph;
-}
-
 function formatJpNumber_(value) {
   var number = Number(value) || 0;
   if (Math.floor(number) === number) return String(number);
   return String(Math.round(number * 100) / 100).replace('.', ',');
 }
 
-function setCompactSpacing_(paragraph) {
-  paragraph.setSpacingBefore(0);
-  paragraph.setSpacingAfter(0);
+var SK_PDF_WIDTH = 595.3;
+var SK_PDF_HEIGHT = 841.9;
+var SK_PDF_MARGIN = 57;
+var SK_PDF_FOOTER_Y = 36;
+var SK_PDF_CONTENT_BOTTOM = 60;
+var SK_PDF_LINE_HEIGHT = 14.2;
+var SK_PDF_FONT_SIZE = 11;
+var SK_PDF_BOX_PAD = 4;
+var SK_PDF_TEXT_PAD = 6;
+var SK_PDF_HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584
+];
+
+function skPdfNum_(value) {
+  return String(Math.round(Number(value) * 100) / 100);
 }
 
-function mergeRowToSingleCell_(row) {
-  try {
-    var guard = 0;
-    while (row.getNumCells() > 1 && guard < 20) {
-      row.getCell(1).merge();
-      guard += 1;
+function skPdfTextWidth_(text, fontSize, bold) {
+  var total = 0;
+  var value = String(text || '');
+  for (var i = 0; i < value.length; i++) {
+    var code = value.charCodeAt(i);
+    if (code >= 32 && code <= 126) {
+      total += SK_PDF_HELVETICA_WIDTHS[code - 32];
+    } else if (code === 0x2013 || code === 0x2014) {
+      total += 556;
+    } else {
+      total += 556;
     }
-  } catch (err) {
-    // Tetap gunakan sel pertama bila penggabungan sel tidak didukung.
   }
+  var width = total * fontSize / 1000;
+  return bold ? width * 1.06 : width;
 }
 
-function setBoldRange_(paragraph, start, end) {
-  if (start < 0 || end < start) return;
-  paragraph.editAsText().setBold(start, end, true);
+function skPdfEscape_(text) {
+  var value = String(text === undefined || text === null ? '' : text);
+  var out = '';
+  for (var i = 0; i < value.length; i++) {
+    var code = value.charCodeAt(i);
+    if (code === 0x2013) code = 0x96;
+    else if (code === 0x2014) code = 0x97;
+    else if (code === 0x2018) code = 0x91;
+    else if (code === 0x2019) code = 0x92;
+    else if (code === 0x201c) code = 0x93;
+    else if (code === 0x201d) code = 0x94;
+    else if (code > 255) code = 63;
+    if (code === 40 || code === 41 || code === 92) {
+      out += '\\' + String.fromCharCode(code);
+    } else if (code < 32 || code > 126) {
+      var octal = code.toString(8);
+      while (octal.length < 3) octal = '0' + octal;
+      out += '\\' + octal;
+    } else {
+      out += String.fromCharCode(code);
+    }
+  }
+  return out;
 }
 
-function renderSkBlock_(cell, block) {
-  var name = block.nama_guru || '-';
-  if (cell.getNumChildren() > 0) cell.clear();
-  var nameParagraph = null;
-  if (cell.getNumChildren() > 0) {
-    var first = cell.getChild(0);
-    if (first.getType() === DocumentApp.ElementType.PARAGRAPH) {
-      nameParagraph = first.asParagraph();
-      nameParagraph.setText(name);
+function wrapSkPdfText_(text, maxWidth, fontSize, bold) {
+  var normalized = String(text === undefined || text === null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!normalized) return [''];
+  var words = normalized.split(' ');
+  var result = [];
+  var current = '';
+
+  words.forEach(function (word) {
+    var candidate = current ? current + ' ' + word : word;
+    if (skPdfTextWidth_(candidate, fontSize, bold) <= maxWidth) {
+      current = candidate;
+      return;
     }
-  }
-  if (!nameParagraph) nameParagraph = cell.appendParagraph(name);
-  setCompactSpacing_(nameParagraph);
-  nameParagraph.setBold(true);
-
-  if (block.nip) {
-    var nipParagraph = cell.appendParagraph('NIP. ' + block.nip);
-    nipParagraph.setBold(false);
-    setCompactSpacing_(nipParagraph);
-  }
-
-  var jabatanLine = 'Jabatan: ' + (block.jabatan || '-') + ' Pangkat: ' + (block.pangkat_golongan || '-');
-  var paragraph = cell.appendParagraph(jabatanLine);
-  paragraph.setBold(false);
-  setCompactSpacing_(paragraph);
-  setBoldRange_(paragraph, 0, 'Jabatan: '.length - 1);
-  var pangkatLabel = 'Pangkat';
-  var pangkatStart = jabatanLine.indexOf(pangkatLabel + ': ');
-  setBoldRange_(paragraph, pangkatStart, pangkatStart + pangkatLabel.length - 1);
-
-  var tugasLabel = 'Tugas Tambahan: ';
-  paragraph = cell.appendParagraph(tugasLabel + (block.tugas_tambahan_text || '-'));
-  paragraph.setBold(false);
-  setCompactSpacing_(paragraph);
-  setBoldRange_(paragraph, 0, tugasLabel.length - 1);
-
-  var mengajarLabel = 'Tugas Mengajar : ';
-  paragraph = cell.appendParagraph(mengajarLabel + 'Beban Tugas Mengajar ' + formatJpNumber_(block.total_jp_mengajar) + 'JP');
-  paragraph.setBold(false);
-  setCompactSpacing_(paragraph);
-  setBoldRange_(paragraph, 0, mengajarLabel.length - 1);
-
-  var mapelGroups = {};
-  var mapelOrder = [];
-  block.rows.forEach(function (item) {
-    var mapel = item.mapel || '-';
-    if (!mapelGroups[mapel]) {
-      mapelGroups[mapel] = [];
-      mapelOrder.push(mapel);
+    if (current) {
+      result.push(current);
+      current = '';
     }
-    mapelGroups[mapel].push(item);
+    if (skPdfTextWidth_(word, fontSize, bold) <= maxWidth) {
+      current = word;
+      return;
+    }
+    var pieces = [''];
+    for (var i = 0; i < word.length; i++) {
+      var ch = word.charAt(i);
+      var last = pieces[pieces.length - 1];
+      if (last && skPdfTextWidth_(last + ch, fontSize, bold) > maxWidth) {
+        pieces.push(ch);
+      } else {
+        pieces[pieces.length - 1] = last + ch;
+      }
+    }
+    for (var j = 0; j < pieces.length - 1; j++) result.push(pieces[j]);
+    current = pieces[pieces.length - 1];
   });
-  mapelOrder.sort(function (a, b) { return a.localeCompare(b, 'id'); });
-  mapelOrder.forEach(function (mapel) {
-    var items = mapelGroups[mapel].slice().sort(function (a, b) {
-      return String(a.kelas || '-').localeCompare(String(b.kelas || '-'), 'id');
+
+  if (current) result.push(current);
+  return result.length ? result : [''];
+}
+
+function skPdfNewPage_() {
+  return { commands: [], y: SK_PDF_HEIGHT - SK_PDF_MARGIN };
+}
+
+function skPdfAddText_(page, x, y, text, bold, size) {
+  page.commands.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + skPdfNum_(size) + ' Tf ' +
+    skPdfNum_(x) + ' ' + skPdfNum_(y) + ' Td (' + skPdfEscape_(text) + ') Tj ET');
+}
+
+function skPdfDrawBox_(page, lines, topY) {
+  var width = SK_PDF_WIDTH - 2 * SK_PDF_MARGIN;
+  var height = lines.length * SK_PDF_LINE_HEIGHT + SK_PDF_BOX_PAD * 2;
+  page.commands.push('0.8 w ' + skPdfNum_(SK_PDF_MARGIN) + ' ' + skPdfNum_(topY - height) +
+    ' ' + skPdfNum_(width) + ' ' + skPdfNum_(height) + ' re S');
+  lines.forEach(function (line, index) {
+    var baseline = topY - SK_PDF_BOX_PAD - SK_PDF_FONT_SIZE * 0.718 - index * SK_PDF_LINE_HEIGHT;
+    skPdfAddText_(page, SK_PDF_MARGIN + SK_PDF_TEXT_PAD, baseline, line.text, line.bold, SK_PDF_FONT_SIZE);
+  });
+  return height;
+}
+
+function groupSkRowsByMapel_(rows) {
+  var groups = {};
+  var order = [];
+  rows.forEach(function (item) {
+    var mapel = trimmed_(item.mapel) || '-';
+    var kelas = trimmed_(item.kelas) || '-';
+    var jp = Number(item.jp) || 0;
+    if (!groups[mapel]) {
+      groups[mapel] = { mapel: mapel, entries: [], total: 0 };
+      order.push(mapel);
+    }
+    var group = groups[mapel];
+    var entry = group.entries.filter(function (item2) { return item2.kelas === kelas; })[0];
+    if (entry) {
+      entry.jp += jp;
+    } else {
+      group.entries.push({ kelas: kelas, jp: jp });
+    }
+    group.total += jp;
+  });
+  return order.sort(function (a, b) { return a.localeCompare(b, 'id'); }).map(function (key) {
+    return groups[key];
+  });
+}
+
+function formatSkMapelLine_(group) {
+  var entries = group.entries;
+  if (entries.length === 1) {
+    return group.mapel + ' – ' + entries[0].kelas + ' – ' + formatJpNumber_(entries[0].jp) + 'JP';
+  }
+  var sameJp = entries.every(function (entry) { return entry.jp === entries[0].jp; });
+  if (sameJp) {
+    return group.mapel + ' – ' + entries.map(function (entry) { return entry.kelas; }).join(', ') +
+      ' – ' + formatJpNumber_(group.total) + 'JP';
+  }
+  return group.mapel + ' – ' + entries.map(function (entry) {
+    return entry.kelas + ' (' + formatJpNumber_(entry.jp) + 'JP)';
+  }).join(', ') + ' – ' + formatJpNumber_(group.total) + 'JP';
+}
+
+function buildSkBoxLines_(block) {
+  var lines = [];
+  lines.push({ text: block.nama_guru || '-', bold: true });
+  lines.push({ text: 'NIP. ' + (block.nip || '-') });
+  lines.push({ text: 'Jabatan : ' + (block.jabatan || '-') });
+  lines.push({ text: 'Pangkat / Golongan ruang : ' + (block.pangkat_golongan || '-') });
+  lines.push({ text: 'Beban Mengajar' });
+
+  groupSkRowsByMapel_(block.rows).forEach(function (group) {
+    lines.push({ text: formatSkMapelLine_(group) });
+  });
+
+  lines.push({ text: 'Total Beban Mengajar ' + formatJpNumber_(block.total_jp_mengajar) + ' JP' });
+  if (block.tugas_tambahan_text) {
+    lines.push({ text: 'Tugas Tambahan : ' + block.tugas_tambahan_text });
+    lines.push({ text: 'Beban Mengajar dan Tugas Tambahan ' + formatJpNumber_(block.total_jp) + 'JP' });
+  }
+  return lines;
+}
+
+function layoutSkBoxLines_(block) {
+  var maxWidth = SK_PDF_WIDTH - 2 * SK_PDF_MARGIN - 2 * SK_PDF_TEXT_PAD;
+  var result = [];
+  buildSkBoxLines_(block).forEach(function (line) {
+    wrapSkPdfText_(line.text, maxWidth, SK_PDF_FONT_SIZE, !!line.bold).forEach(function (part) {
+      result.push({ text: part, bold: !!line.bold });
     });
-    var detail = items.map(function (item) {
-      return (item.kelas || '-') + ' (' + formatJpNumber_(item.jp) + 'JP)';
-    }).join(', ');
-    var line = cell.appendParagraph('– ' + mapel + ': ' + detail);
-    line.setBold(false);
-    setCompactSpacing_(line);
+  });
+  return result;
+}
+
+function serializeSkPdf_(pages) {
+  var pageEntries = [];
+  var nextId = 5;
+  pages.forEach(function (page) {
+    pageEntries.push({ pageId: nextId++, contentId: nextId++, page: page });
   });
 
-  var totalLabel = 'Beban Tugas Mengajar dan Tugas Tambahan: ';
-  var total = cell.appendParagraph(totalLabel + formatJpNumber_(block.total_jp) + 'JP');
-  total.setBold(false);
-  setCompactSpacing_(total);
-  setBoldRange_(total, 0, totalLabel.length - 1);
+  var objects = [];
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[2] = '<< /Type /Pages /Kids [' + pageEntries.map(function (entry) {
+    return entry.pageId + ' 0 R';
+  }).join(' ') + '] /Count ' + pages.length + ' >>';
+  objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+
+  pageEntries.forEach(function (entry) {
+    var content = entry.page.commands.join('\n');
+    objects[entry.pageId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +
+      SK_PDF_WIDTH + ' ' + SK_PDF_HEIGHT + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' +
+      entry.contentId + ' 0 R >>';
+    objects[entry.contentId] = '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream';
+  });
+
+  var count = nextId - 1;
+  var out = '%PDF-1.4\n';
+  var offsets = [];
+  for (var id = 1; id <= count; id++) {
+    offsets[id] = out.length;
+    out += id + ' 0 obj\n' + objects[id] + '\nendobj\n';
+  }
+  var xrefPos = out.length;
+  out += 'xref\n0 ' + (count + 1) + '\n0000000000 65535 f \n';
+  for (var id2 = 1; id2 <= count; id2++) {
+    var offset = String(offsets[id2]);
+    while (offset.length < 10) offset = '0' + offset;
+    out += offset + ' 00000 n \n';
+  }
+  out += 'trailer\n<< /Size ' + (count + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n';
+  return out;
+}
+
+function buildSkPdfString_(blocks, options) {
+  options = options || {};
+  var pages = [];
+  var page = skPdfNewPage_();
+  pages.push(page);
+
+  var pageTop = SK_PDF_HEIGHT - SK_PDF_MARGIN;
+  var pageBottom = SK_PDF_CONTENT_BOTTOM;
+  var maxLinesPerPage = Math.floor((pageTop - pageBottom - 2 * SK_PDF_BOX_PAD) / SK_PDF_LINE_HEIGHT);
+
+  function newPage() {
+    page = skPdfNewPage_();
+    pages.push(page);
+  }
+
+  blocks.forEach(function (block) {
+    var lines = layoutSkBoxLines_(block);
+    var index = 0;
+    while (index < lines.length) {
+      var available = page.y - pageBottom - 2 * SK_PDF_BOX_PAD;
+      var fit = Math.floor(available / SK_PDF_LINE_HEIGHT);
+      var remaining = lines.length - index;
+
+      if (fit >= remaining) {
+        page.y -= skPdfDrawBox_(page, lines.slice(index), page.y);
+        index = lines.length;
+        continue;
+      }
+      if (remaining <= maxLinesPerPage || fit <= 0) {
+        newPage();
+        continue;
+      }
+      page.y -= skPdfDrawBox_(page, lines.slice(index, index + fit), page.y);
+      index += fit;
+      newPage();
+    }
+  });
+
+  var sigHeight = 22 + SK_PDF_LINE_HEIGHT * 4 + 44;
+  if (page.y - sigHeight < pageBottom) newPage();
+  var sigX = SK_PDF_WIDTH - SK_PDF_MARGIN - 210;
+  var tanggalText = options.tanggalText || '';
+  var tempatLine = options.tempat
+    ? options.tempat + ', ' + tanggalText
+    : tanggalText;
+  page.y -= 22;
+  if (tempatLine) {
+    skPdfAddText_(page, sigX, page.y - SK_PDF_FONT_SIZE * 0.718, tempatLine, false, SK_PDF_FONT_SIZE);
+    page.y -= SK_PDF_LINE_HEIGHT;
+  }
+  skPdfAddText_(page, sigX, page.y - SK_PDF_FONT_SIZE * 0.718, 'Kepala Sekolah', false, SK_PDF_FONT_SIZE);
+  page.y -= SK_PDF_LINE_HEIGHT + 44;
+  skPdfAddText_(page, sigX, page.y - SK_PDF_FONT_SIZE * 0.718, options.namaKepsek || '-', true, SK_PDF_FONT_SIZE);
+  page.y -= SK_PDF_LINE_HEIGHT;
+  skPdfAddText_(page, sigX, page.y - SK_PDF_FONT_SIZE * 0.718, 'NIP. ' + (options.nipKepsek || '-'), false, SK_PDF_FONT_SIZE);
+
+  var totalPages = pages.length;
+  var semesterLabel = normalizeSemester_(options.semester) === '2' ? 'Genap' : 'Ganjil';
+  var periodFooter = options.tahunAjaran
+    ? 'Tahun Pelajaran ' + options.tahunAjaran + ' · Semester ' + normalizeSemester_(options.semester) + ' (' + semesterLabel + ')'
+    : '';
+  pages.forEach(function (item, index) {
+    var footer = 'Halaman ' + (index + 1) + ' dari ' + totalPages;
+    var footerSize = 9;
+    if (periodFooter) {
+      skPdfAddText_(item, SK_PDF_MARGIN, SK_PDF_FOOTER_Y, periodFooter, false, footerSize);
+    }
+    var footerWidth = skPdfTextWidth_(footer, footerSize, false);
+    skPdfAddText_(item, SK_PDF_WIDTH - SK_PDF_MARGIN - footerWidth, SK_PDF_FOOTER_Y, footer, false, footerSize);
+  });
+
+  return serializeSkPdf_(pages);
+}
+
+function buildSkPdfBlob_(blocks, options, fileName) {
+  return Utilities.newBlob(buildSkPdfString_(blocks, options), 'application/pdf', fileName || 'SK_KBM.pdf');
 }
 
 /**
@@ -338,9 +518,7 @@ function generateSK(payload) {
   if (!/^\d{4}\/\d{4}$/.test(tahunAjaran)) throw new Error('Tahun ajaran tidak valid.');
   if (!tanggal) throw new Error('Tanggal SK tidak valid.');
 
-  var templateId = getSetting_('TEMPLATE_DOCS_ID');
   var folderId = getSetting_('FOLDER_OUTPUT_ID');
-  if (!templateId) throw new Error('TEMPLATE_DOCS_ID belum diisi di Sheet Pengaturan.');
   if (!folderId) throw new Error('FOLDER_OUTPUT_ID belum diisi di Sheet Pengaturan.');
 
   var rows = readPenugasanRows_(tahunAjaran, semester);
@@ -361,16 +539,6 @@ function generateSK(payload) {
     throw new Error('Nomor SK ini sudah memiliki arsip bertanda tangan (SIGNED). Gunakan nomor lain.');
   }
 
-  var templateFile;
-  try {
-    templateFile = DriveApp.getFileById(templateId);
-  } catch (err) {
-    throw new Error('Template Docs tidak ditemukan. Periksa TEMPLATE_DOCS_ID di Sheet Pengaturan.');
-  }
-  if (templateFile.getMimeType() !== MimeType.GOOGLE_DOCS) {
-    throw new Error('TEMPLATE_DOCS_ID harus menunjuk ke file Google Docs.');
-  }
-
   var folderOut;
   try {
     folderOut = DriveApp.getFolderById(folderId);
@@ -379,73 +547,16 @@ function generateSK(payload) {
   }
 
   var safeNomor = safeFileName_(nomorSk);
-  var copy = templateFile.makeCopy('SK_KBM_' + safeNomor, folderOut);
-  var pdfFile = null;
-
-  try {
-    var doc = DocumentApp.openById(copy.getId());
-    var body = doc.getBody();
-
-    replacePlaceholder_(body, 'nomor_sk', nomorSk);
-    replacePlaceholder_(body, 'tahun_ajaran', tahunAjaran);
-    replacePlaceholder_(body, 'semester', semester);
-    replacePlaceholder_(body, 'semester_text', getSemesterText_(semester));
-    replacePlaceholder_(body, 'tanggal', formatTanggalIndonesia_(tanggal));
-    replacePlaceholder_(body, 'nama_sekolah', getSetting_('NAMA_SEKOLAH'));
-    replacePlaceholder_(body, 'nama_kepsek', getSetting_('NAMA_KEPSEK'));
-    replacePlaceholder_(body, 'nip_kepsek', getSetting_('NIP_KEPSEK'));
-
-    var tables = body.getTables();
-    if (!tables.length) {
-      throw new Error('Template Docs tidak memiliki tabel untuk daftar guru. Tambahkan satu tabel di template.');
-    }
-
-    var table = tables[0];
-    var blocks = buildSkBlocks_(tahunAjaran, semester, rows);
-    if (table.getNumRows() === 0) {
-      var newRow = table.appendTableRow();
-      newRow.appendTableCell();
-    }
-    var templateRow = table.getRow(0);
-    var columnCount = Math.max(templateRow.getNumCells(), 1);
-    var rowTemplate = templateRow.copy();
-    while (table.getNumRows() > 1) {
-      table.removeRow(table.getNumRows() - 1);
-    }
-
-    blocks.forEach(function (block, index) {
-      var tableRow = index === 0 ? table.getRow(0) : null;
-      if (!tableRow) {
-        try {
-          tableRow = table.appendTableRow(rowTemplate.copy());
-        } catch (err) {
-          tableRow = table.appendTableRow();
-          for (var col = 0; col < columnCount; col++) tableRow.appendTableCell();
-        }
-      }
-      mergeRowToSingleCell_(tableRow);
-      renderSkBlock_(tableRow.getCell(0), block);
-    });
-
-    applySkFooter_(doc, {
-      nomorSk: nomorSk,
-      tahunAjaran: tahunAjaran,
-      semester: semester,
-      tanggal: tanggal
-    });
-
-    doc.saveAndClose();
-
-    var pdfBlob = DriveApp.getFileById(copy.getId()).getAs(MimeType.PDF);
-    pdfBlob.setName('SK_KBM_' + safeNomor + '.pdf');
-    pdfFile = folderOut.createFile(pdfBlob);
-  } finally {
-    try {
-      DriveApp.getFileById(copy.getId()).setTrashed(true);
-    } catch (err) {
-      // Abaikan kegagalan pembersihan file sementara.
-    }
-  }
+  var blocks = buildSkBlocks_(tahunAjaran, semester, rows);
+  var pdfBlob = buildSkPdfBlob_(blocks, {
+    namaKepsek: getSetting_('NAMA_KEPSEK'),
+    nipKepsek: getSetting_('NIP_KEPSEK'),
+    tempat: getSetting_('TEMPAT_SK'),
+    tanggalText: formatTanggalIndonesia_(tanggal),
+    tahunAjaran: tahunAjaran,
+    semester: semester
+  }, 'SK_KBM_' + safeNomor + '.pdf');
+  var pdfFile = folderOut.createFile(pdfBlob);
 
   var catatanBaru = 'Dibuat otomatis oleh generator SK.';
   if (existing) {

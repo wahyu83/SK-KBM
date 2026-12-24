@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ base.doc_title }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+    <div class="sidebar-brand">
+      <span class="brand-mark" aria-hidden="true">SK</span>
+      <span class="brand-text">
+        <span class="brand-name">SK-KBM</span>
+        <span class="brand-sub">SMK</span>
+      </span>
+      <button type="button" class="icon-btn sidebar-close" data-menu-close aria-label="Tutup menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <nav class="nav" aria-label="Menu aplikasi">
+      <span class="nav-label">Menu</span>
+      {% for item in base.nav_main %}
+      <a class="nav-item{% if item.active %} is-active{% endif %}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>
+        {{ item.icon_safe|safe }}<span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+      {% if base.has_account_nav %}
+      <div class="nav-sep" role="presentation"></div>
+      <span class="nav-label">Akun</span>
+      {% for item in base.nav_account %}
+      <a class="nav-item{% if item.active %} is-active{% endif %}" href="{{ item.href }}"{% if item.active %} aria-current="page"{% endif %}>
+        {{ item.icon_safe|safe }}<span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      <span class="sidebar-school">{{ base.school_name }}</span>
+      <span>Sistem SK KBM · Rust + PostgreSQL</span>
+    </div>
+  </aside>
+  <div class="sidebar-scrim" id="sidebar-scrim" data-menu-close hidden></div>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" data-menu-toggle aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="topbar-heading">
+        <h1>{{ base.heading }}</h1>
+        <p>{{ base.school_name }}</p>
+      </div>
+      <div class="topbar-user">
+        <span class="avatar" aria-hidden="true">{{ base.user_initials }}</span>
+        <span class="user-meta">
+          <strong>{{ base.user_name }}</strong>
+          <span>{{ base.user_role }}</span>
+        </span>
+        <form method="post" action="/logout" class="inline-form" data-confirm="Keluar dari aplikasi?" data-confirm-message="Sesi Anda akan diakhiri dan Anda perlu masuk kembali." data-confirm-label="Keluar" data-confirm-tone="danger">
+          <button type="submit" class="icon-btn" aria-label="Keluar dari aplikasi" title="Keluar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <main class="page-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">{{ base.school_name }} · SK-KBM SMK</footer>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  {% if base.has_flash %}
+  <div id="flash-data" data-kind="{{ base.flash_kind }}" data-message="{{ base.flash_message }}" hidden></div>
+  {% endif %}
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

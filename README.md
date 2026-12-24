@@ -1,6 +1,6 @@
 # SK-KBM SMK (Sheets Edition)
 
-Aplikasi web Google Apps Script untuk mengelola penugasan mengajar, mencetak SK KBM ke PDF, dan mengarsipkan SK bertanda tangan. Database memakai satu Google Spreadsheet; dokumen memakai Google Docs template dan Google Drive.
+Aplikasi web Google Apps Script untuk mengelola penugasan mengajar, mencetak SK KBM ke PDF, dan mengarsipkan SK bertanda tangan. Database memakai satu Google Spreadsheet; dokumen SK disusun otomatis oleh Apps Script lalu disimpan di Google Drive.
 
 UI memakai tema **orange lembut** dengan permukaan hangat, aksen oranye, dan teks cokelat gelap. Seluruh token warna ada di `Styles.html` pada blok `:root` bila ingin disesuaikan.
 
@@ -14,7 +14,7 @@ Setup.gs            Inisialisasi sheet, pengaturan awal, admin pertama
 Master.gs           CRUD Guru, Kelas, Mapel
 PenugasanService.gs CRUD Penugasan, beban kerja, dashboard, portal guru
 RekapService.gs     Rekap kelas, guru, mapel, jumlah jam, export PDF rekap
-SkGenerator.gs      Generate SK: copy Docs, placeholder, ekspor PDF
+SkGenerator.gs      Generate SK: susun dokumen per guru, ekspor PDF
 DsoArsip.gs         Pencarian arsip, approval, upload PDF signed
 Log.gs              Audit trail
 Styles.html         Design system orange lembut
@@ -62,7 +62,7 @@ Semua key di bawah dapat diubah lewat menu **Pengaturan** di Web App (Admin Kuri
 | `NAMA_SEKOLAH` | `SMK Negeri 1 Contoh` | Kop dokumen |
 | `NAMA_KEPSEK` | `Drs. Nama Kepala Sekolah, M.Pd.` | Nama penanda tangan |
 | `NIP_KEPSEK` | `19700101 199501 1 001` | NIP penanda tangan |
-| `TEMPLATE_DOCS_ID` | `1AbCd...` | ID Google Docs template SK |
+| `TEMPAT_SK` | `Indramayu` | Tempat penetapan SK di atas tanda tangan Kepala Sekolah |
 | `FOLDER_OUTPUT_ID` | `1XyZ...` | Folder Drive untuk PDF hasil generate |
 | `FOLDER_ARSIP_ID` | `1Qwe...` | Folder Drive untuk PDF bertanda tangan |
 | `HASH_MODE` | `TRUE` | `TRUE` = hash SHA-256, `FALSE` = plaintext |
@@ -74,36 +74,28 @@ Semua key di bawah dapat diubah lewat menu **Pengaturan** di Web App (Admin Kuri
 ID folder/file diambil dari URL Google Drive, misalnya:
 `https://drive.google.com/drive/folders/1XyZ...` → ID-nya `1XyZ...`.
 
-## 3. Menyiapkan template Google Docs
+## 3. Format dokumen SK
 
-Template adalah file Google Docs biasa. Buat kop sekolah, logo, dan format tanda tangan seperti dokumen resmi. Di dalam body, gunakan placeholder berikut:
-
-| Placeholder | Diganti dengan |
-|---|---|
-| `{{nomor_sk}}` | Nomor SK |
-| `{{tahun_ajaran}}` | `2026/2027` |
-| `{{semester}}` | `1` atau `2` |
-| `{{semester_text}}` | `Ganjil` atau `Genap` |
-| `{{tanggal}}` | Tanggal dalam format Indonesia |
-| `{{nama_sekolah}}` | Dari Sheet Pengaturan |
-| `{{nama_kepsek}}` | Dari Sheet Pengaturan |
-| `{{nip_kepsek}}` | Dari Sheet Pengaturan |
-
-Template **wajib memiliki satu tabel** sebagai area daftar guru. Baris dan kolom tabel template akan diganti; generator menulis satu blok per guru, diurutkan berdasarkan `guru_id`:
+Dokumen SK dibuat langsung oleh aplikasi tanpa template Google Docs. Generator menulis satu kotak berbingkai per guru, diurutkan berdasarkan `guru_id` secara numerik. Format kotak mengikuti referensi `contoh.pdf`:
 
 ```
 NAMA GURU, S.Pd.
-NIP. 19800101 200501 1 001
-Jabatan: Guru Ahli Madya Pangkat: Pembina TK.1, IV/b
-Tugas Tambahan: Wakil Kepala Sekolah Bidang Kurikulum, Wali Kelas X TKJ 1
-Tugas Mengajar : Beban Tugas Mengajar 8JP
-– Bahasa Inggris: XI TKJ 1 (4JP), XI TKJ 2 (4JP)
-Beban Tugas Mengajar dan Tugas Tambahan: 20JP
+NIP. 198310082006041008
+Jabatan : Guru Ahli Madya
+Pangkat / Golongan ruang : Pembina TK.1, IV/b
+Beban Mengajar
+Bahasa Inggris – XI TKJ 1, XI TKJ 2 – 8JP
+Bahasa Indonesia – X TKJ 1 – 4JP
+Total Beban Mengajar 12 JP
+Tugas Tambahan : Wakil Kepala Sekolah Bidang Kurikulum
+Beban Mengajar dan Tugas Tambahan 22JP
 ```
 
-Jabatan dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`. Tabel template boleh memiliki berapa pun kolom; sel pada tiap baris akan digabung menjadi satu sel. Placeholder diganti di body dan footer dokumen.
+Baris mapel dikelompokkan per mata pelajaran: kelas dengan mapel yang sama digabung dalam satu baris, dan JP dijumlahkan. Bila JP antar kelas berbeda, tiap kelas ditulis seperti `Bahasa Inggris – XI TKJ 1 (4JP), XI TKJ 2 (2JP) – 6JP`. Baris Tugas Tambahan dan total gabungan hanya muncul jika `tugas_tambahan` diisi.
 
-**Footer dokumen:** generator menambahkan baris footer `Semester Ganjil/Genap · Tahun Pelajaran {tahun_ajaran} · {nama_sekolah}` bila footer template belum memuatnya. Placeholder seperti `{{semester_text}}`, `{{tahun_ajaran}}`, dan `{{nama_sekolah}}` juga diganti bila Anda menuliskannya di footer template. Nomor halaman dinamis memakai field **Page number** Google Docs: sisipkan sekali di footer template melalui **Insert → Page number** (pilih format nomor halaman), lalu generator mempertahankannya di salinan dokumen. Jika template belum punya footer, generator tetap membuat footer metadata tanpa nomor halaman.
+Di bawah daftar guru dicetak blok tanda tangan Kepala Sekolah dengan baris `Tempat, Tanggal` (dari `TEMPAT_SK` dan tanggal penetapan), `Kepala Sekolah`, `NAMA_KEPSEK`, dan `NIP_KEPSEK`. Setiap halaman memiliki footer tahun pelajaran/semester aktif serta `Halaman X dari Y`. PDF dibuat langsung oleh generator tanpa Google Docs atau template.
+
+Nama, NIP, jabatan, dan pangkat/golongan ruang diambil dari halaman Data Guru. Total beban mengajar mencakup angka JP pada `tugas_tambahan` bila ditulis seperti `2 JP`.
 
 ## 4. Deploy Web App
 
@@ -155,9 +147,6 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 | Gejala | Penyebab dan solusi |
 |---|---|
 | `Sheet "..." belum ada` | Jalankan **SK-KBM → Inisialisasi Database**. |
-| `TEMPLATE_DOCS_ID belum diisi` | Isi Sheet `Pengaturan` dengan ID Google Docs template. |
-| `Template Docs tidak ditemukan` | Pastikan akun pemilik deployment punya akses ke file template. |
-| `Template Docs tidak memiliki tabel untuk daftar guru` | Tambahkan satu tabel di body template Docs sebagai area daftar guru. |
 | `Nomor SK ini sudah memiliki arsip SIGNED` | Gunakan nomor lain atau unggah ulang versi bertanda tangan lewat Upload SK. |
 | `File harus berformat PDF` / `maksimal 10 MB` | Validasi file dilakukan di server; kompres/scan ulang file. |
 | Sesi berakhir terus | Pastikan deployment memakai versi terbaru dan URL dibuka lengkap dengan parameter `token` (jangan hapus query string). Jika localStorage browser diblokir di iframe, token tetap dipakai dari URL. |
@@ -167,5 +156,5 @@ Role dan password disimpan di Sheet `Users`. Untuk Guru, isi kolom `guru_id` den
 
 - Semua operasi tulis memakai `appendRow` / `setValue` dan membaca ulang data, cocok untuk skala ≤ ±2.000 baris penugasan per semester.
 - Audit trail ditulis ke Sheet `Log` (login, generate, approve, upload, CRUD).
-- Setiap generate SK membuat salinan Docs sementara, mengekspor PDF, lalu memindahkan salinan Docs ke trash. PDF tetap tersimpan.
+- Setiap generate SK menyusun PDF langsung di apps script (tanpa dokumen Google Docs sementara), lengkap dengan footer nomor halaman dan blok tanda tangan Kepala Sekolah.
 - Warna utama: `#f08a4b` (oranye lembut), latar `#fbf7f3`, teks `#4b2f21`. Ubah token di `Styles.html`.

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Dashboard beban kerja</h2>
+    <p class="sub">Periode {{ tahun_ajaran }} · Semester {{ semester }} · diperbarui {{ generated_at }}</p>
+  </div>
+  <div class="page-actions">
+    {% if base.is_admin %}
+    <a class="btn btn-primary" href="/cetak-sk">Cetak SK</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if setup_issues.len() > 0 %}
+<div class="alert alert-warning mb-18">
+  <div>
+    <strong>Periksa pengaturan awal</strong>
+    <ul>
+      {% for issue in setup_issues %}
+      <li>{{ issue }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-label">Guru aktif</span>
+    <strong class="stat-value">{{ summary.guru_aktif }}</strong>
+    <span class="stat-note">{{ summary.guru_mengajar }} guru mengajar periode ini</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Total JP mengajar</span>
+    <strong class="stat-value">{{ summary.total_jp }}</strong>
+    <span class="stat-note">+ {{ summary.total_tambahan }} JP tugas tambahan</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Baris penugasan</span>
+    <strong class="stat-value">{{ summary.baris_penugasan }}</strong>
+    <span class="stat-note">Rata-rata {{ summary.rata_jp }} JP per guru</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">SK signed</span>
+    <strong class="stat-value">{{ summary.sk_signed }}</strong>
+    <span class="stat-note">{{ summary.sk_draft }} draft · {{ summary.sk_approved }} approved</span>
+  </div>
+</div>
+
+<form method="get" action="/dashboard" class="filters mb-18">
+  <div class="field">
+    <label for="dashboard-ta">Tahun ajaran</label>
+    <select id="dashboard-ta" name="tahun_ajaran" class="select" data-auto-submit>
+      {% for ta in options_ta %}
+      <option value="{{ ta }}"{% if ta.as_str() == tahun_ajaran.as_str() %} selected{% endif %}>{{ ta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="dashboard-semester">Semester</label>
+    <select id="dashboard-semester" name="semester" class="select" data-auto-submit>
+      {% for opt in options_sem %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Terapkan</button>
+</form>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Beban kerja guru</div>
+        <div class="panel-sub">Total JP mengajar ditambah JP tugas tambahan bila ditulis dengan angka dan satuan JP.</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if beban.len() > 0 %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Guru</th>
+              <th>JP mengajar</th>
+              <th>JP tambahan</th>
+              <th>Total</th>
+              <th>Beban</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in beban %}
+            <tr>
+              <td>
+                <div class="cell-strong">{{ item.nama }}</div>
+                <div class="row-sub">{{ item.guru_id }}{% if item.nip.as_str() != "" %} · NIP {{ item.nip }}{% else %} · NIP belum diisi{% endif %}</div>
+              </td>
+              <td class="num">{{ item.jp_mengajar }}</td>
+              <td class="num">{{ item.jp_tambahan }}</td>
+              <td class="num cell-strong">{{ item.total_jp }}</td>
+              <td>
+                <div class="workload-cell">
+                  <div class="progress is-{{ item.status }}"><span style="width: {{ item.progress }}%"></span></div>
+                  <span>{{ item.progress }}%</span>
+                </div>
+              </td>
+              <td><span class="chip chip-{{ item.status }}">{{ item.status_label }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="legend">
+        <span class="legend-item is-green">Terpenuhi: ≥ 24 JP</span>
+        <span class="legend-item is-amber">Mendekati: 18–23 JP</span>
+        <span class="legend-item is-red">Kurang: &lt; 18 JP</span>
+      </div>
+      {% else %}
+      <div class="empty">
+        <h3>Belum ada penugasan</h3>
+        <p>Tambahkan data penugasan untuk periode {{ tahun_ajaran }} semester {{ semester }}.</p>
+        {% if base.is_admin %}
+        <a class="btn btn-secondary" href="/penugasan">Buka Data Penugasan</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div>
+    {% if base.is_admin %}
+    <section class="panel mb-18">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Periode aktif</div>
+          <div class="panel-sub">Menjadi pilihan bawaan di halaman lain.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <form method="post" action="/dashboard/period">
+          <div class="form-grid">
+            <div class="field">
+              <label for="active-ta">Tahun ajaran</label>
+              <input id="active-ta" name="tahun_ajaran" class="input" value="{{ tahun_ajaran }}" placeholder="2026/2027" required>
+            </div>
+            <div class="field">
+              <label for="active-semester">Semester</label>
+              <select id="active-semester" name="semester" class="select">
+                <option value="1"{% if semester.as_str() == "1" %} selected{% endif %}>1 · Ganjil</option>
+                <option value="2"{% if semester.as_str() == "2" %} selected{% endif %}>2 · Genap</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <button type="submit" class="btn btn-primary">Simpan periode aktif</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Aktivitas terbaru</div>
+          <div class="panel-sub">8 catatan terakhir.</div>
+        </div>
+      </div>
+      <div class="panel-body tight">
+        {% if activity.len() > 0 %}
+        <div class="activity-list">
+          {% for item in activity %}
+          <div class="activity-item">
+            <div class="activity-main">
+              <strong>{{ item.action_label }} · {{ item.email }}</strong>
+              <span>{{ item.detail }}</span>
+              <div class="activity-time">{{ item.waktu }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty"><p>Belum ada aktivitas tercatat.</p></div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

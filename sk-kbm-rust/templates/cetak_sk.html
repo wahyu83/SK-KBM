@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Cetak SK KBM</h2>
+    <p class="sub">Susun PDF SK per guru dari data penugasan, lalu catat sebagai DRAFT di Arsip DSO.</p>
+  </div>
+</div>
+
+{% if has_result %}
+<div class="result-box mb-18">
+  <strong>SK berhasil dibuat</strong>
+  <p>Nomor {{ result_nomor }} tercatat sebagai DRAFT di Arsip DSO.</p>
+  <div class="result-actions">
+    <a class="btn btn-primary btn-sm" href="/files/{{ result_id }}/draft?download=1">Unduh PDF</a>
+    <a class="btn btn-secondary btn-sm" href="/arsip">Lihat Arsip DSO</a>
+  </div>
+</div>
+{% endif %}
+
+{% if !ready_school %}
+<div class="alert alert-danger mb-18"><div><strong>Nama sekolah belum diisi</strong><p>Lengkapi identitas sekolah di menu Pengaturan.</p></div></div>
+{% endif %}
+{% if !ready_kepsek %}
+<div class="alert alert-warning mb-18"><div><strong>Nama atau NIP Kepala Sekolah belum lengkap</strong><p>Blok tanda tangan akan memakai tanda "-" sampai data dilengkapi di menu Pengaturan.</p></div></div>
+{% endif %}
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-head bordered">
+      <div>
+        <div class="panel-title">Data dokumen SK</div>
+        <div class="panel-sub">Format nomor bawaan: urut/SK-KBM/bulan-romawi/tahun.</div>
+      </div>
+      <a class="btn btn-sm btn-ghost" href="{{ auto_url }}">Nomor otomatis</a>
+    </div>
+    <div class="panel-body">
+      <form method="get" action="/cetak-sk" id="sk-form">
+        <div class="form-grid">
+          <div class="field col-span-2">
+            <label for="sk-nomor">Nomor SK</label>
+            <input id="sk-nomor" name="nomor" class="input" maxlength="80" value="{{ nomor }}" required>
+          </div>
+          <div class="field">
+            <label for="sk-ta">Tahun ajaran</label>
+            <select id="sk-ta" name="tahun_ajaran" class="select">
+              {% for ta in options_ta %}
+              <option value="{{ ta }}"{% if ta.as_str() == tahun_ajaran.as_str() %} selected{% endif %}>{{ ta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="sk-semester">Semester</label>
+            <select id="sk-semester" name="semester" class="select">
+              {% for opt in options_sem %}
+              <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="sk-tanggal">Tanggal penetapan</label>
+            <input id="sk-tanggal" name="tanggal" class="input" type="date" value="{{ tanggal }}" required>
+          </div>
+        </div>
+        <div style="display: flex; gap: 9px; flex-wrap: wrap; margin-top: 16px;">
+          <button type="submit" class="btn btn-secondary">Perbarui pratinjau</button>
+          <button type="submit" class="btn btn-primary" formaction="/cetak-sk" formmethod="post"{% if !can_generate %} disabled{% endif %}>Cetak SK sekarang</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Pratinjau SK</div>
+        <div class="panel-sub">{{ tahun_ajaran }} · Semester {{ semester }}</div>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if preview_count > 0 %}
+      <div class="preview-box">
+        <div class="preview-stats">
+          <div class="preview-stat"><strong>{{ preview_count }}</strong><span>Baris</span></div>
+          <div class="preview-stat"><strong>{{ preview_guru_count }}</strong><span>Guru</span></div>
+          <div class="preview-stat"><strong>{{ preview_total_jp }}</strong><span>Total JP</span></div>
+        </div>
+        <div class="mb-18" style="font-size: 0.82rem; color: var(--muted);">Menampilkan hingga 6 blok guru pertama. Semua guru pada periode ini akan ikut tercetak.</div>
+        <ul class="preview-list">
+          {% for block in preview_blocks %}
+          <li>
+            <div class="pl-name">{{ block.nama_guru }}</div>
+            <span>{{ block.guru_id }} · {{ block.row_count }} baris · {{ block.total_jp }} JP{% if block.tugas_tambahan.as_str() != "" %} · {{ block.tugas_tambahan }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      <div class="empty">
+        <h3>Belum ada penugasan</h3>
+        <p>Belum ada data penugasan untuk {{ tahun_ajaran }} semester {{ semester }}.</p>
+        <a class="btn btn-secondary" href="/penugasan">Buka Data Penugasan</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="alert alert-info mb-18" style="margin-top: 18px;">
+  <div>
+    <strong>Alur cetak SK</strong>
+    <ul>
+      <li>Admin membuat PDF SK; arsip tercatat DRAFT.</li>
+      <li>Kepala Sekolah menandai APPROVED di menu Arsip DSO.</li>
+      <li>Tata Usaha mengunggah PDF bertanda tangan melalui menu Upload SK.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · SK-KBM SMK</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="login">
+  <div class="login-shell">
+    <section class="login-story" aria-label="Tentang aplikasi">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">SK</span>
+        <span class="brand-text">
+          <span class="brand-name">SK-KBM</span>
+          <span class="brand-sub">SMK</span>
+        </span>
+      </div>
+      <div class="login-story-copy">
+        <span class="login-eyebrow">Sistem Cetak SK</span>
+        <h1>SK pembagian tugas mengajar, tanpa ketik ulang.</h1>
+        <p>Kelola data penugasan guru, cetak dokumen SK resmi, dan rapikan arsip DSO dalam satu tempat.</p>
+      </div>
+      <ul class="login-points">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Data guru dan jam mengajar tersimpan rapi di database.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>PDF SK dibuat otomatis dari data penugasan.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span>Arsip bertanda tangan siap dicari saat akreditasi.</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="login-form" aria-label="Form masuk">
+      <h2>Masuk ke aplikasi</h2>
+      <p class="login-hint">Gunakan email dan password yang terdaftar.</p>
+
+      {% if has_error %}
+      <div class="form-error is-visible login-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form id="login-form" method="post" action="/login">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" class="input" autocomplete="username"
+            placeholder="nama@sekolah.sch.id" value="{{ email }}" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-row">
+            <input id="password" name="password" type="password" class="input"
+              autocomplete="current-password" placeholder="Masukkan password" required>
+            <button type="button" class="password-toggle" id="toggle-password"
+              aria-label="Tampilkan password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block login-submit" id="login-submit">Masuk</button>
+      </form>
+
+      <p class="login-meta">Password dikelola di database dan dapat diubah lewat halaman Ubah Password setelah masuk.</p>
+      <p class="login-foot">{{ school_name }} · SK-KBM SMK</p>
+    </section>
+  </div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

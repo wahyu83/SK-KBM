@@ -41,6 +41,11 @@
                 <label for="set-nip-kepsek">NIP kepala sekolah</label>
                 <input id="set-nip-kepsek" class="input" maxlength="40">
               </div>
+              <div class="field col-span-2">
+                <label for="set-tempat-sk">Tempat penetapan SK</label>
+                <input id="set-tempat-sk" class="input" maxlength="80" placeholder="Indramayu">
+                <span class="hint">Ditulis di atas blok tanda tangan Kepala Sekolah, misalnya Indramayu, 19 Desember 2026.</span>
+              </div>
             </div>
           </div>
         </section>
@@ -73,16 +78,12 @@
         <section class="panel mb-18" aria-labelledby="drive-title">
           <div class="panel-head bordered">
             <div>
-              <h3 class="panel-title" id="drive-title">Template &amp; Google Drive</h3>
+              <h3 class="panel-title" id="drive-title">Google Drive</h3>
               <p class="panel-sub">ID diambil dari URL Google Drive, misalnya <code>drive.google.com/drive/folders/1XyZ...</code>.</p>
             </div>
           </div>
           <div class="panel-body">
             <div class="form-grid">
-              <div class="field col-span-2">
-                <label for="set-template-docs">ID template Google Docs SK</label>
-                <input id="set-template-docs" class="input" maxlength="120">
-              </div>
               <div class="field">
                 <label for="set-folder-output">ID folder output PDF</label>
                 <input id="set-folder-output" class="input" maxlength="120">
@@ -143,9 +144,9 @@
         NAMA_SEKOLAH: 'set-nama-sekolah',
         NAMA_KEPSEK: 'set-nama-kepsek',
         NIP_KEPSEK: 'set-nip-kepsek',
+        TEMPAT_SK: 'set-tempat-sk',
         TAHUN_AJARAN_AKTIF: 'set-ta-aktif',
         SEMESTER_AKTIF: 'set-semester-aktif',
-        TEMPLATE_DOCS_ID: 'set-template-docs',
         FOLDER_OUTPUT_ID: 'set-folder-output',
         FOLDER_ARSIP_ID: 'set-folder-arsip',
         HASH_MODE: 'set-hash-mode',

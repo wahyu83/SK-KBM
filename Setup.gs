@@ -136,7 +136,6 @@ function getSetupStatus_() {
   }
   if (!getSetting_('NAMA_KEPSEK')) issues.push('NAMA_KEPSEK belum diisi di Sheet Pengaturan.');
   if (!getSetting_('NIP_KEPSEK')) issues.push('NIP_KEPSEK belum diisi di Sheet Pengaturan.');
-  if (!getSetting_('TEMPLATE_DOCS_ID')) issues.push('TEMPLATE_DOCS_ID belum diisi di Sheet Pengaturan.');
   if (!getSetting_('FOLDER_OUTPUT_ID')) issues.push('FOLDER_OUTPUT_ID belum diisi di Sheet Pengaturan.');
   if (!getSetting_('FOLDER_ARSIP_ID')) issues.push('FOLDER_ARSIP_ID belum diisi di Sheet Pengaturan.');
 

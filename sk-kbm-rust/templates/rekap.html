@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Rekap KBM</h2>
+    <p class="sub">Tahun ajaran {{ data.tahun_ajaran }} · Semester {{ data.semester }} ({{ data.semester_label }})</p>
+  </div>
+  <div class="page-actions">
+    {% if has_rows %}
+    <a class="btn btn-primary" href="{{ export_url }}">Export PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+<form method="get" action="/rekap" class="filters mb-18">
+  <div class="field">
+    <label for="rekap-ta">Tahun ajaran</label>
+    <select id="rekap-ta" name="tahun_ajaran" class="select" data-auto-submit>
+      {% for ta in options_ta %}
+      <option value="{{ ta }}"{% if ta.as_str() == data.tahun_ajaran.as_str() %} selected{% endif %}>{{ ta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="rekap-semester">Semester</label>
+    <select id="rekap-semester" name="semester" class="select" data-auto-submit>
+      {% for opt in options_sem %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Terapkan</button>
+</form>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-label">Total kelas</span>
+    <strong class="stat-value">{{ data.summary.total_kelas }}</strong>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Total guru</span>
+    <strong class="stat-value">{{ data.summary.total_guru }}</strong>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Mata pelajaran</span>
+    <strong class="stat-value">{{ data.summary.total_mapel }}</strong>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Total JP terinput</span>
+    <strong class="stat-value">{{ data.summary.total_jp_efektif }}</strong>
+    <span class="stat-note">{{ data.summary.total_jp }} JP mengajar + {{ data.summary.total_jp_tambahan }} JP tugas tambahan</span>
+  </div>
+</div>
+
+{% if !has_rows %}
+<div class="alert alert-info mb-18"><div>Belum ada data penugasan untuk periode ini. Tambahkan penugasan terlebih dahulu.</div></div>
+{% endif %}
+
+<section class="panel mb-18">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Rekap per kelas</div>
+      <div class="panel-sub">{{ data.per_kelas.len() }} kelas terisi.</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if data.per_kelas.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Kelas</th><th>Mapel</th><th>Guru</th><th>JP</th></tr></thead>
+        <tbody>
+          {% for row in data.per_kelas %}
+          <tr>
+            <td class="cell-strong">{{ row.kelas }}</td>
+            <td class="num">{{ row.jumlah_mapel }}</td>
+            <td class="num">{{ row.jumlah_guru }}</td>
+            <td class="num">{{ row.jp }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><p>Tidak ada data kelas untuk periode ini.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel mb-18">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Rekap per mata pelajaran</div>
+      <div class="panel-sub">{{ data.per_mapel.len() }} mata pelajaran terisi.</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if data.per_mapel.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Mata pelajaran</th><th>Kelas</th><th>Guru</th><th>JP</th></tr></thead>
+        <tbody>
+          {% for row in data.per_mapel %}
+          <tr>
+            <td class="cell-strong">{{ row.mapel }}</td>
+            <td class="num">{{ row.jumlah_kelas }}</td>
+            <td class="num">{{ row.jumlah_guru }}</td>
+            <td class="num">{{ row.jp }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><p>Tidak ada data mata pelajaran untuk periode ini.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Rekap per guru</div>
+      <div class="panel-sub">{{ data.per_guru.len() }} guru memiliki penugasan.</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if data.per_guru.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Guru</th>
+            <th>Mapel</th>
+            <th>Kelas</th>
+            <th>JP mengajar</th>
+            <th>JP tambahan</th>
+            <th>Total JP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in data.per_guru %}
+          <tr>
+            <td>
+              <div class="cell-strong">{{ row.nama }}</div>
+              <div class="row-sub">{{ row.guru_id }}{% if row.nip.as_str() != "" %} · NIP {{ row.nip }}{% else %} · NIP belum diisi{% endif %}</div>
+            </td>
+            <td class="num">{{ row.jumlah_mapel }}</td>
+            <td class="num">{{ row.jumlah_kelas }}</td>
+            <td class="num">{{ row.jp_mengajar }}</td>
+            <td class="num">{{ row.jp_tambahan }}</td>
+            <td class="num cell-strong">{{ row.total_jp }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty"><p>Tidak ada data guru untuk periode ini.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

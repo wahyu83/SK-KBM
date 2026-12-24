@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Pengaturan</h2>
+    <p class="sub">Identitas sekolah, periode aktif, dan password default pengguna baru.</p>
+  </div>
+</div>
+
+<form method="post" action="/pengaturan">
+  <div class="dashboard-grid">
+    <section class="panel mb-18">
+      <div class="panel-head bordered">
+        <div>
+          <div class="panel-title">Identitas sekolah</div>
+          <div class="panel-sub">Dipakai pada kop dokumen dan footer tanda tangan SK.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field col-span-2">
+            <label for="set-nama-sekolah">Nama sekolah</label>
+            <input id="set-nama-sekolah" name="nama_sekolah" class="input" maxlength="120" value="{{ nama_sekolah }}" required>
+          </div>
+          <div class="field">
+            <label for="set-nama-kepsek">Nama kepala sekolah</label>
+            <input id="set-nama-kepsek" name="nama_kepsek" class="input" maxlength="120" value="{{ nama_kepsek }}">
+          </div>
+          <div class="field">
+            <label for="set-nip-kepsek">NIP kepala sekolah</label>
+            <input id="set-nip-kepsek" name="nip_kepsek" class="input" maxlength="40" value="{{ nip_kepsek }}">
+          </div>
+          <div class="field col-span-2">
+            <label for="set-tempat">Tempat penetapan SK</label>
+            <input id="set-tempat" name="tempat_sk" class="input" maxlength="80" value="{{ tempat_sk }}" placeholder="Contoh: Indramayu">
+            <span class="hint">Ditulis di atas blok tanda tangan Kepala Sekolah, misalnya Indramayu, 19 Desember 2026.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div>
+      <section class="panel mb-18">
+        <div class="panel-head bordered">
+          <div>
+            <div class="panel-title">Periode aktif</div>
+            <div class="panel-sub">Default tahun ajaran dan semester di halaman lain.</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="set-ta">Tahun ajaran aktif</label>
+              <input id="set-ta" name="tahun_ajaran_aktif" class="input" maxlength="9" value="{{ tahun_ajaran_aktif }}" placeholder="2026/2027">
+              <span class="hint">Kosongkan untuk memakai tahun ajaran berjalan.</span>
+            </div>
+            <div class="field">
+              <label for="set-semester">Semester aktif</label>
+              <select id="set-semester" name="semester_aktif" class="select">
+                {% for opt in options_sem %}
+                <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel mb-18">
+        <div class="panel-head bordered">
+          <div>
+            <div class="panel-title">Keamanan akun</div>
+            <div class="panel-sub">Password disimpan sebagai hash Argon2id.</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="field">
+            <label for="set-password-default">Password default akun baru</label>
+            <input id="set-password-default" name="password_default" class="input" maxlength="80" value="{{ password_default }}" autocomplete="off" required>
+            <span class="hint">Dipakai saat inisialisasi akun admin pertama. Password yang ada diubah lewat menu Ubah Password.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Penyimpanan PDF</div>
+            <div class="panel-sub">Menggantikan folder Google Drive.</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p style="color: var(--muted); font-size: 0.85rem;">PDF draft dan signed disimpan di direktori <code>STORAGE_DIR</code> pada server, dengan metadata di PostgreSQL. Unduhan diamankan melalui rute terautentikasi.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px;">
+    <button type="submit" class="btn btn-primary">Simpan pengaturan</button>
+  </div>
+</form>
+{% endblock %}

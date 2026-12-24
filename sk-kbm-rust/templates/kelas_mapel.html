@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Kelas &amp; Mapel</h2>
+    <p class="sub">Daftar referensi kelas dan mata pelajaran. Nilai baru otomatis ditambahkan saat menyimpan penugasan.</p>
+  </div>
+</div>
+
+<div class="split-grid">
+  <section class="panel">
+    <div class="panel-head bordered">
+      <div>
+        <div class="panel-title">Daftar kelas</div>
+        <div class="panel-sub">{{ kelas_count }} kelas terdaftar</div>
+      </div>
+      <div class="table-actions">
+        <button type="button" class="btn btn-sm btn-secondary" data-open-modal="kelas-import-modal">Upload Excel</button>
+        <button type="button" class="btn btn-sm btn-primary" data-open-modal="referensi-modal" data-new-ref data-kind="kelas">Tambah kelas</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if kelas.len() > 0 %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nama</th><th>Aksi</th></tr></thead>
+          <tbody>
+            {% for nama in kelas %}
+            <tr>
+              <td class="cell-strong">{{ nama }}</td>
+              <td>
+                <div class="table-actions">
+                  <button type="button" class="btn btn-sm btn-secondary" data-open-modal="referensi-modal" data-edit-ref data-kind="kelas" data-original="{{ nama }}" data-nama="{{ nama }}">Edit</button>
+                  <form method="post" action="/kelas-mapel/delete" class="inline-form" data-confirm="Hapus kelas?" data-confirm-message="Kelas {{ nama }} akan dihapus bila tidak dipakai penugasan." data-confirm-label="Hapus" data-confirm-tone="danger">
+                    <input type="hidden" name="kind" value="kelas">
+                    <input type="hidden" name="nama" value="{{ nama }}">
+                    <button type="submit" class="btn btn-sm btn-danger-soft">Hapus</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><p>Belum ada kelas.</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head bordered">
+      <div>
+        <div class="panel-title">Daftar mata pelajaran</div>
+        <div class="panel-sub">{{ mapel_count }} mata pelajaran terdaftar</div>
+      </div>
+      <div class="table-actions">
+        <button type="button" class="btn btn-sm btn-secondary" data-open-modal="mapel-import-modal">Upload Excel</button>
+        <button type="button" class="btn btn-sm btn-primary" data-open-modal="referensi-modal" data-new-ref data-kind="mapel">Tambah mapel</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if mapel.len() > 0 %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nama</th><th>Aksi</th></tr></thead>
+          <tbody>
+            {% for nama in mapel %}
+            <tr>
+              <td class="cell-strong">{{ nama }}</td>
+              <td>
+                <div class="table-actions">
+                  <button type="button" class="btn btn-sm btn-secondary" data-open-modal="referensi-modal" data-edit-ref data-kind="mapel" data-original="{{ nama }}" data-nama="{{ nama }}">Edit</button>
+                  <form method="post" action="/kelas-mapel/delete" class="inline-form" data-confirm="Hapus mata pelajaran?" data-confirm-message="Mata pelajaran {{ nama }} akan dihapus bila tidak dipakai penugasan." data-confirm-label="Hapus" data-confirm-tone="danger">
+                    <input type="hidden" name="kind" value="mapel">
+                    <input type="hidden" name="nama" value="{{ nama }}">
+                    <button type="submit" class="btn btn-sm btn-danger-soft">Hapus</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty"><p>Belum ada mata pelajaran.</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<dialog class="modal modal-sm" id="referensi-modal">
+  <form id="referensi-form" method="post" action="/kelas-mapel">
+    <input type="hidden" name="kind" id="ref-kind" value="kelas">
+    <input type="hidden" name="mode" id="ref-mode" value="create">
+    <input type="hidden" name="original" id="ref-original" value="">
+    <div class="modal-head">
+      <h2 class="modal-title" id="ref-title">Tambah kelas</h2>
+      <p class="modal-sub">Perubahan nama otomatis menyinkronkan data penugasan.</p>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="ref-nama">Nama</label>
+        <input id="ref-nama" name="nama" class="input" maxlength="80" required>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="referensi-modal">Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-sm" id="kelas-import-modal">
+  <form method="post" action="/kelas-mapel/import" enctype="multipart/form-data">
+    <input type="hidden" name="kind" value="kelas">
+    <div class="modal-head">
+      <h2 class="modal-title">Upload massal kelas</h2>
+      <p class="modal-sub">Satu kolom berisi nama kelas di file Excel (.xlsx atau .xls).</p>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info mb-18">
+        <div>
+          <strong>Format Excel</strong>
+          <p style="margin: 6px 0 0;">Letakkan nama kelas di kolom pertama. Baris header seperti <code>kelas</code> atau <code>nama</code> boleh ada atau dihilangkan.</p>
+          <p style="margin: 6px 0 0;">Nama yang sudah terdaftar (tanpa membedakan huruf besar/kecil) dilewati.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="kelas-import-file">File Excel</label>
+        <input id="kelas-import-file" name="file" class="input" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
+        <span class="hint">Maksimal 5 MB. Hanya sheet pertama yang dibaca.</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="kelas-import-modal">Batal</button>
+      <button type="submit" class="btn btn-primary">Upload dan import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-sm" id="mapel-import-modal">
+  <form method="post" action="/kelas-mapel/import" enctype="multipart/form-data">
+    <input type="hidden" name="kind" value="mapel">
+    <div class="modal-head">
+      <h2 class="modal-title">Upload massal mata pelajaran</h2>
+      <p class="modal-sub">Satu kolom berisi nama mata pelajaran di file Excel (.xlsx atau .xls).</p>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info mb-18">
+        <div>
+          <strong>Format Excel</strong>
+          <p style="margin: 6px 0 0;">Letakkan nama mata pelajaran di kolom pertama. Baris header seperti <code>mapel</code> atau <code>nama</code> boleh ada atau dihilangkan.</p>
+          <p style="margin: 6px 0 0;">Nama yang sudah terdaftar (tanpa membedakan huruf besar/kecil) dilewati.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="mapel-import-file">File Excel</label>
+        <input id="mapel-import-file" name="file" class="input" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
+        <span class="hint">Maksimal 5 MB. Hanya sheet pertama yang dibaca.</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-secondary" data-close-modal="mapel-import-modal">Batal</button>
+      <button type="submit" class="btn btn-primary">Upload dan import</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Arsip DSO</h2>
+    <p class="sub">Cari dan unduh SK yang telah dibuat atau ditandatangani.</p>
+  </div>
+  <div class="page-actions">
+    {% if can_create %}<a class="btn btn-secondary" href="/cetak-sk">Cetak SK baru</a>{% endif %}
+    {% if can_upload %}<a class="btn btn-primary" href="/upload">Upload SK</a>{% endif %}
+  </div>
+</div>
+
+<form method="get" action="/arsip" class="filters arsip-filters mb-18">
+  <div class="field" style="flex: 1 1 240px;">
+    <label for="arsip-search">Cari</label>
+    <input id="arsip-search" name="query" class="input" type="search" value="{{ query }}" placeholder="Cari nomor SK atau catatan">
+  </div>
+  <div class="field">
+    <label for="arsip-ta">Tahun ajaran</label>
+    <select id="arsip-ta" name="tahun_ajaran" class="select" data-auto-submit>
+      <option value="">Semua tahun</option>
+      {% for ta in options_ta %}
+      <option value="{{ ta }}"{% if ta.as_str() == selected_ta.as_str() %} selected{% endif %}>{{ ta }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="arsip-semester">Semester</label>
+    <select id="arsip-semester" name="semester" class="select" data-auto-submit>
+      {% for opt in options_sem %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="arsip-jenis">Jenis</label>
+    <select id="arsip-jenis" name="jenis" class="select" data-auto-submit>
+      <option value="">Semua jenis</option>
+      {% for opt in options_jenis %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="arsip-status">Status</label>
+    <select id="arsip-status" name="status" class="select" data-auto-submit>
+      <option value="">Semua status</option>
+      {% for opt in options_status %}
+      <option value="{{ opt.value }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Terapkan</button>
+</form>
+
+{% if truncated %}
+<div class="alert alert-info mb-18"><div>Menampilkan {{ rows.len() }} dari {{ total }} arsip. Persempit filter untuk melihat sisanya.</div></div>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head bordered">
+    <div>
+      <div class="panel-title">Daftar arsip</div>
+      <div class="panel-sub">{{ total }} arsip cocok dengan filter.</div>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if rows.len() > 0 %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nomor SK</th>
+            <th>Periode</th>
+            <th>Tanggal</th>
+            <th>Status</th>
+            <th>Berkas</th>
+            <th>Diunggah</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <div class="cell-strong">{{ row.nomor_sk }}</div>
+              <div class="row-sub">{{ row.jenis_label }}</div>
+              {% if row.catatan.as_str() != "" %}<div class="row-sub">{{ row.catatan }}</div>{% endif %}
+            </td>
+            <td>{{ row.tahun_ajaran }}<div class="row-sub">Semester {{ row.semester }}</div></td>
+            <td class="cell-nowrap">{{ row.tanggal_sk }}</td>
+            <td><span class="chip {{ row.chip_class }}">{{ row.status_label }}</span></td>
+            <td>
+              <div class="table-actions">
+                {% if row.final_url.as_str() != "" %}<a class="btn btn-sm btn-primary" href="{{ row.final_url }}">Final</a>{% endif %}
+                {% if row.has_draft && row.has_signed %}<a class="btn btn-sm btn-ghost" href="{{ row.draft_url }}">Draft</a>{% endif %}
+                {% if row.no_file %}<span class="cell-muted">Belum ada file</span>{% endif %}
+              </div>
+            </td>
+            <td>
+              {% if row.uploaded_by.as_str() != "" %}{{ row.uploaded_by }}{% else %}<span class="cell-muted">—</span>{% endif %}
+              <div class="row-sub">{{ row.uploaded_at }}</div>
+            </td>
+            <td>
+              <div class="table-actions">
+                {% if row.can_approve %}
+                <form method="post" action="/arsip/status" class="inline-form" data-confirm="Tandai SK sebagai APPROVED?" data-confirm-message="Nomor {{ row.nomor_sk }} akan ditandai APPROVED." data-confirm-label="Approve">
+                  <input type="hidden" name="id" value="{{ row.id }}">
+                  <input type="hidden" name="status" value="APPROVED">
+                  <button type="submit" class="btn btn-sm btn-primary">Approve</button>
+                </form>
+                {% endif %}
+                {% if can_approve && row.is_approved %}
+                <form method="post" action="/arsip/status" class="inline-form" data-confirm="Kembalikan SK ke DRAFT?" data-confirm-message="Status {{ row.nomor_sk }} akan dikembalikan menjadi DRAFT." data-confirm-label="Kembalikan" data-confirm-tone="danger">
+                  <input type="hidden" name="id" value="{{ row.id }}">
+                  <input type="hidden" name="status" value="DRAFT">
+                  <button type="submit" class="btn btn-sm btn-secondary">Kembalikan Draft</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <h3>Belum ada arsip yang cocok</h3>
+      <p>Coba ubah filter atau buat SK baru.</p>
+      <div style="display: flex; gap: 9px; justify-content: center;">
+        <a class="btn btn-secondary" href="{{ reset_url }}">Reset filter</a>
+        {% if can_create %}<a class="btn btn-primary" href="/cetak-sk">Cetak SK baru</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

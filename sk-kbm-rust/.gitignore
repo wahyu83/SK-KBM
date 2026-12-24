@@ -1,0 +1,6 @@
+/target
+.env
+storage/draft/*
+storage/signed/*
+!storage/draft/.gitkeep
+!storage/signed/.gitkeep

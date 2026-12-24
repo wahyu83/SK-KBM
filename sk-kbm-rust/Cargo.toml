@@ -1,0 +1,21 @@
+[package]
+name = "sk-kbm-rust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argon2 = "0.5"
+askama = "0.12"
+axum = { version = "0.8", features = ["multipart"] }
+calamine = "0.40.0"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+form_urlencoded = "1.2.3"
+include_dir = "0.7.4"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "migrate", "macros"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "fs", "time"] }
+tower-http = { version = "0.6", features = ["trace"] }

@@ -70,7 +70,7 @@
       <div class="page-header">
         <div>
           <h2>Cetak SK KBM</h2>
-          <p class="sub">Isi nomor dan periode, lalu sistem akan menyalin template Docs, mengisi tabel penugasan, dan menyimpan PDF ke Drive sebagai DRAFT.</p>
+          <p class="sub">Isi nomor dan periode, lalu sistem akan menyusun dokumen SK per guru, mengekspor PDF, dan menyimpan ke Drive sebagai DRAFT.</p>
         </div>
       </div>
 
@@ -204,12 +204,11 @@
         const box = document.getElementById('setup-alert');
         const ready = state.settingsReady || {};
         const missing = [];
-        if (!ready.template) missing.push('TEMPLATE_DOCS_ID');
         if (!ready.folderOutput) missing.push('FOLDER_OUTPUT_ID');
         if (!ready.kepsek) missing.push('NAMA_KEPSEK / NIP_KEPSEK');
         if (!ready.school) missing.push('NAMA_SEKOLAH');
 
-        const blocking = !ready.template || !ready.folderOutput;
+        const blocking = !ready.folderOutput;
         generateButton.disabled = blocking || state.generating || state.previewing || !(state.preview && state.preview.count);
 
         if (!missing.length) {
@@ -226,7 +225,7 @@
           '<span>Lengkapi Sheet <strong>Pengaturan</strong>:</span>' +
           '<ul>' + missing.map(function (item) { return '<li>' + escapeHtml(item) + '</li>'; }).join('') + '</ul>' +
           '<span style="display:block;margin-top:5px;">' + (blocking
-            ? 'Template Docs dan folder output wajib diisi agar PDF dapat dibuat.'
+            ? 'Folder output wajib diisi agar PDF dapat dibuat.'
             : 'Nama sekolah dan pejabat akan kosong pada dokumen jika belum diisi.') + '</span></div></div>';
       }
 
@@ -268,10 +267,10 @@
             : '') +
           '</div>' +
           '<div class="checklist">' +
-          '<div class="checklist-item' + (state.settingsReady && state.settingsReady.template ? '' : ' is-missing') + '">' +
-          (state.settingsReady && state.settingsReady.template ? CHECK_ICON : MISSING_ICON) + 'Template Docs siap</div>' +
           '<div class="checklist-item' + (state.settingsReady && state.settingsReady.folderOutput ? '' : ' is-missing') + '">' +
           (state.settingsReady && state.settingsReady.folderOutput ? CHECK_ICON : MISSING_ICON) + 'Folder output siap</div>' +
+          '<div class="checklist-item' + (state.settingsReady && state.settingsReady.school ? '' : ' is-missing') + '">' +
+          (state.settingsReady && state.settingsReady.school ? CHECK_ICON : MISSING_ICON) + 'Nama sekolah siap</div>' +
           '<div class="checklist-item' + (state.settingsReady && state.settingsReady.kepsek ? '' : ' is-missing') + '">' +
           (state.settingsReady && state.settingsReady.kepsek ? CHECK_ICON : MISSING_ICON) + 'Nama & NIP Kepala Sekolah</div>' +
           '</div>';
