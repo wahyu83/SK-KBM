@@ -9,6 +9,7 @@ function buildRekapData_(tahunAjaran, semester) {
   var kelasAgg = {};
   var mapelAgg = {};
   var guruAgg = {};
+  var tugasAgg = {};
   var totalJp = 0;
   var totalTambahan = 0;
 
@@ -25,6 +26,23 @@ function buildRekapData_(tahunAjaran, semester) {
     var guruId = trimmed_(row.guru_id).toUpperCase();
     var guruLabel = trimmed_(row.nama_guru) || 'Tanpa guru';
     var guruKey = guruId || ('nama:' + guruLabel.toLowerCase());
+
+    var tugasText = trimmed_(row.tugas_tambahan);
+    if (tugasText) {
+      var tugasLabel = cleanTugasTambahanLabel_(tugasText) || tugasText;
+      var tugasKey = tugasLabel.toLowerCase() + '|' + guruKey;
+      if (!tugasAgg[tugasKey]) {
+        var tugasInfo = guruId ? guruRef[guruId] : null;
+        tugasAgg[tugasKey] = {
+          tugas: tugasLabel,
+          guru_id: guruId,
+          nama: guruLabel,
+          nip: tugasInfo ? tugasInfo.nip : '',
+          jp: 0
+        };
+      }
+      tugasAgg[tugasKey].jp += tambahan;
+    }
 
     if (!kelasAgg[kelasKey]) {
       kelasAgg[kelasKey] = { kelas: kelasLabel, mapel: {}, guru: {}, jp: 0, baris: 0 };
@@ -109,6 +127,26 @@ function buildRekapData_(tahunAjaran, semester) {
     return a.nama.localeCompare(b.nama, 'id');
   });
 
+  var perTugasTambahan = Object.keys(tugasAgg).map(function (key) {
+    var item = tugasAgg[key];
+    return {
+      tugas: item.tugas,
+      guru_id: item.guru_id,
+      nama: item.nama,
+      nip: item.nip,
+      jp: item.jp
+    };
+  }).sort(function (a, b) {
+    var byTugas = a.tugas.localeCompare(b.tugas, 'id');
+    if (byTugas !== 0) return byTugas;
+    return a.nama.localeCompare(b.nama, 'id');
+  });
+
+  var tugasUnik = {};
+  perTugasTambahan.forEach(function (item) {
+    tugasUnik[item.tugas.toLowerCase()] = true;
+  });
+
   return {
     period: {
       tahunAjaran: trimmed_(tahunAjaran),
@@ -121,11 +159,13 @@ function buildRekapData_(tahunAjaran, semester) {
       totalBaris: rows.length,
       totalJp: totalJp,
       totalJpTambahan: totalTambahan,
-      totalJpEfektif: totalJp + totalTambahan
+      totalJpEfektif: totalJp + totalTambahan,
+      totalTugasTambahan: Object.keys(tugasUnik).length
     },
     perKelas: perKelas,
     perMapel: perMapel,
-    perGuru: perGuru
+    perGuru: perGuru,
+    perTugasTambahan: perTugasTambahan
   };
 }
 
@@ -252,6 +292,24 @@ function buildRekapPdfDocument_(data, schoolName, actorEmail) {
         }));
     } else {
       body.appendParagraph('Tidak ada data guru untuk periode ini.');
+    }
+
+    body.appendParagraph('');
+    appendRekapDocSection_(body, 'Rekap tugas tambahan');
+    if (data.perTugasTambahan.length) {
+      appendRekapDocTable_(body,
+        ['No', 'Tugas Tambahan', 'Guru', 'NIP', 'JP'],
+        data.perTugasTambahan.map(function (row, index) {
+          return [
+            String(index + 1),
+            row.tugas,
+            row.nama,
+            row.nip || '-',
+            String(row.jp)
+          ];
+        }));
+    } else {
+      body.appendParagraph('Tidak ada tugas tambahan untuk periode ini.');
     }
 
     var now = new Date();

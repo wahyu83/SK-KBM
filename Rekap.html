@@ -149,6 +149,29 @@
         </div>
         <div class="empty" id="guru-empty" hidden></div>
       </section>
+
+      <section class="panel" aria-labelledby="tugas-title">
+        <div class="panel-head bordered">
+          <div>
+            <h3 class="panel-title" id="tugas-title">Rekap tugas tambahan</h3>
+            <p class="panel-sub" id="tugas-sub">Guru yang memegang tiap tugas tambahan beserta JP-nya.</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="tugas-wrap">
+          <table class="data rekap-table-wide">
+            <thead>
+              <tr>
+                <th scope="col">Tugas tambahan</th>
+                <th scope="col">Guru</th>
+                <th scope="col">NIP</th>
+                <th scope="col" class="num">JP</th>
+              </tr>
+            </thead>
+            <tbody id="tugas-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="tugas-empty" hidden></div>
+      </section>
     </main>
     <footer class="app-footer"><?= schoolName ?> · SK-KBM SMK</footer>
   </div>
@@ -195,6 +218,12 @@
           empty: document.getElementById('guru-empty'),
           body: document.getElementById('guru-body'),
           sub: document.getElementById('guru-sub')
+        },
+        tugas: {
+          wrap: document.getElementById('tugas-wrap'),
+          empty: document.getElementById('tugas-empty'),
+          body: document.getElementById('tugas-body'),
+          sub: document.getElementById('tugas-sub')
         }
       };
 
@@ -324,6 +353,33 @@
         }).join('');
       }
 
+      function renderTugasTambahan(list) {
+        const wrap = TABLES.tugas;
+        const tugasUnik = {};
+        list.forEach(function (row) { tugasUnik[String(row.tugas).toLowerCase()] = true; });
+        wrap.sub.textContent = Object.keys(tugasUnik).length + ' tugas tambahan · total ' +
+          formatNumber(sumField(list, 'jp')) + ' JP';
+
+        if (!list.length) {
+          wrap.wrap.hidden = true;
+          wrap.empty.hidden = false;
+          wrap.empty.innerHTML = emptyHtml('Belum ada tugas tambahan', 'Isi kolom tugas tambahan pada baris penugasan agar rekap tugas tambahan muncul.');
+          return;
+        }
+
+        wrap.wrap.hidden = false;
+        wrap.empty.hidden = true;
+        wrap.body.innerHTML = list.map(function (row) {
+          return '<tr>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.tugas) + '</span></td>' +
+            '<td><span class="cell-strong">' + escapeHtml(row.nama) + '</span>' +
+            (row.guru_id ? '<span class="row-sub">' + escapeHtml(row.guru_id) + '</span>' : '') + '</td>' +
+            '<td>' + (row.nip ? escapeHtml(row.nip) : '<span class="cell-muted">—</span>') + '</td>' +
+            '<td class="num"><strong>' + formatNumber(row.jp) + '</strong></td>' +
+            '</tr>';
+        }).join('');
+      }
+
       function renderLoading() {
         skeletonStats();
         Object.keys(TABLES).forEach(function (key) {
@@ -378,6 +434,7 @@
           renderKelas(data.perKelas || []);
           renderMapel(data.perMapel || []);
           renderGuru(data.perGuru || []);
+          renderTugasTambahan(data.perTugasTambahan || []);
           updateExportState();
         } catch (error) {
           if (requestId !== state.requestId) return;
